@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import argparse
+import io
 import json
-import re
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -27,7 +27,6 @@ from factory.docker_sandbox import (
 from factory.generator import (
     GeneratedTaskDraft,
     apply_edits_in_memory,
-    extract_public_declarations,
     generate_spec_and_source,
     generate_tests_for_spec,
     refine_instruction_from_verified_source,
@@ -342,6 +341,7 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                 task_dir=task_dir,
                 evidence_runs_dir=harbor_runs_dir,
             )
+        if harbor_res is not None:
             print(
                 f"      -> Harbor: nop={harbor_res['nop']['reward']} (ok={harbor_res['nop']['passed']}), "
                 f"oracle={harbor_res['oracle']['reward']} (ok={harbor_res['oracle']['passed']})"
@@ -436,7 +436,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    if hasattr(sys.stdout, "reconfigure"):
+    if isinstance(sys.stdout, io.TextIOWrapper):
         sys.stdout.reconfigure(line_buffering=True)
     parser = build_arg_parser()
     args = parser.parse_args(argv)

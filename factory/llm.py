@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 import re
 import time
 from dataclasses import dataclass, field
@@ -24,6 +23,10 @@ def strip_ansi(text: str) -> str:
 
 class LLMError(RuntimeError):
     """Raised when an LLM request or JSON extraction fails."""
+
+
+class LLMRequestError(LLMError):
+    """Raised for request failures that must not be retried by the caller."""
 
 
 @dataclass
@@ -265,6 +268,18 @@ class LLMClient:
                 )
             )
             return raw
+        except LLMRequestError as exc:
+            self.telemetry.calls.append(
+                LLMCallMetric(
+                    role=role,
+                    provider=provider,
+                    model=self.config.model,
+                    latency_ms=int((time.perf_counter() - started) * 1000),
+                    ok=False,
+                    error=str(exc)[:300],
+                )
+            )
+            raise LLMError(f"LLM role={role} failed: {exc}") from exc
         except Exception as exc:
             self.telemetry.calls.append(
                 LLMCallMetric(
@@ -319,6 +334,18 @@ class LLMClient:
                     )
                 )
                 return parsed
+            except LLMRequestError as exc:
+                self.telemetry.calls.append(
+                    LLMCallMetric(
+                        role=role,
+                        provider=provider,
+                        model=self.config.model,
+                        latency_ms=int((time.perf_counter() - started) * 1000),
+                        ok=False,
+                        error=str(exc)[:300],
+                    )
+                )
+                raise LLMError(f"LLM role={role} failed: {exc}") from exc
             except Exception as exc:
                 last_err = exc
                 self.telemetry.calls.append(
@@ -417,7 +444,7 @@ class LLMClient:
         json_mode: bool = True,
     ) -> tuple[str, int, int]:
         if not api_key:
-            raise LLMError("Missing API key in environment variables for OpenAI-compatible provider")
+            raise LLMRequestError("Missing API key in environment variables for OpenAI-compatible provider")
         url = f"{base_url.rstrip('/')}/chat/completions"
         payload: dict[str, Any] = {
             "model": self.config.model,
@@ -455,19 +482,23 @@ class LLMClient:
                         "insufficient_quota",
                         "billing_hard_limit_reached",
                     }:
-                        raise LLMError(
+                        raise LLMRequestError(
                             f"LLM API quota/billing limit reached{details}. "
                             "Check the API account's billing and project limits."
                         ) from exc
                     if status != 429 and status < 500:
-                        raise
+                        raise LLMRequestError(
+                            f"LLM API rejected the request (HTTP {status}){details}"
+                        ) from exc
                     if attempt == 3:
                         if status == 429:
-                            raise LLMError(
+                            raise LLMRequestError(
                                 f"LLM API rate limit persisted after 4 attempts{details}. "
                                 "Wait for the rate-limit window to reset or check the account quota."
                             ) from exc
-                        raise
+                        raise LLMRequestError(
+                            f"LLM API request failed after 4 attempts (HTTP {status}){details}"
+                        ) from exc
                     retry_after = exc.response.headers.get("retry-after")
                     try:
                         delay = float(retry_after) if retry_after is not None else (2.0 ** attempt)
@@ -476,7 +507,9 @@ class LLMClient:
                     time.sleep(min(delay, 30.0))
                 except httpx.TransportError as exc:
                     if attempt == 3:
-                        raise
+                        raise LLMRequestError(
+                            f"LLM API transport failed after 4 attempts: {exc}"
+                        ) from exc
                     time.sleep(min(2.0 ** attempt, 30.0))
             data = resp.json()
         content = data["choices"][0]["message"]["content"]
@@ -493,7 +526,7 @@ class LLMClient:
     ) -> tuple[str, int, int]:
         api_key = os.environ.get(self.config.api_key_env or "ANTHROPIC_API_KEY", "")
         if not api_key:
-            raise LLMError("Missing ANTHROPIC_API_KEY environment variable")
+            raise LLMRequestError("Missing ANTHROPIC_API_KEY environment variable")
         url = "https://api.anthropic.com/v1/messages"
         payload = {
             "model": self.config.model,

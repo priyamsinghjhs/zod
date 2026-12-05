@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import subprocess
 import tempfile
 import threading
@@ -12,6 +13,7 @@ import unittest
 import httpx
 from contextlib import redirect_stderr
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
 
@@ -24,7 +26,7 @@ from factory.docker_sandbox import (
     _parse_vitest_json_report,
     ensure_base_image,
 )
-from factory.cli import main
+from factory.cli import _subsystem_retry_order, main
 from factory.generator import (
     CodeEdit,
     GeneratedTaskDraft,
@@ -32,13 +34,21 @@ from factory.generator import (
     _qualify_bare_zod_core_refs,
     _wire_external_reexports,
     apply_edits_in_memory,
+    repair_task_draft,
     sanitize_instruction_md,
     validate_edits_static,
     validate_test_code,
 )
 from factory.git_utils import resolve_commit, verify_clean_base
 from factory.harbor_packager import write_harbor_task_package
-from factory.llm import LLMClient, LLMError, extract_code_block, extract_edit_blocks, extract_json_object
+from factory.llm import (
+    LLMClient,
+    LLMError,
+    LLMRequestError,
+    extract_code_block,
+    extract_edit_blocks,
+    extract_json_object,
+)
 from factory.mutator import generate_mutants
 from factory.planner import PlannedTaskIdea, is_bugfix_proposal, overlaps_upstream
 from factory.repo_analyzer import analyze_repository
@@ -80,6 +90,89 @@ class TestDockerSetup(unittest.TestCase):
 
         self.assertEqual(result, 2)
         self.assertEqual(stderr.getvalue(), "Error: Docker CLI was not found\n")
+
+    def test_cli_reports_llm_failure_without_traceback(self) -> None:
+        stderr = io.StringIO()
+        with patch("factory.cli.run_factory", side_effect=LLMError("rate limit persisted")):
+            with redirect_stderr(stderr):
+                result = main(["generate", "--skip-harbor"])
+
+        self.assertEqual(result, 2)
+        self.assertEqual(stderr.getvalue(), "Error: rate limit persisted\n")
+
+
+class TestSubsystemRetryOrder(unittest.TestCase):
+    def test_retries_rotate_from_preferred_subsystem(self) -> None:
+        subsystems = ["errors", "strings", "schemas"]
+        self.assertEqual(_subsystem_retry_order(subsystems, 1), ["strings", "schemas", "errors"])
+
+
+class TestTaskDraftRepair(unittest.TestCase):
+    def test_later_qa_retry_can_apply_a_structured_test_edit(self) -> None:
+        source_path = "packages/zod/src/v4/core/api.ts"
+        test_path = "packages/zod/src/v4/classic/tests/case-check.feature.test.ts"
+        original_test = (
+            'import { expect, test } from "vitest";\n'
+            'import { z, validateCaseConsistency } from "zod/v4";\n'
+            'test("AC-1: lowercase check", () => {\n'
+            "  const res = z.string().check(validateCaseConsistency('lowercase')).safeParse('hello');\n"
+            "  expect(res.success).toBe(false);\n"
+            "});\n"
+        )
+        idea = PlannedTaskIdea(
+            task_id="TASK-1",
+            subsystem_key="string_validation_rules",
+            title="Validate string case",
+            category="schema_rule",
+            difficulty="easy",
+            target_files=[source_path],
+            public_symbols=["validateCaseConsistency"],
+            summary="Validate the requested string case.",
+            behavior_rules=["Accept matching case", "Reject non-matching case"],
+            acceptance_criteria=["AC-1 accepts lowercase", "AC-2 accepts uppercase", "AC-3 checks patterns"],
+            test_file_path=test_path,
+        )
+        draft = GeneratedTaskDraft(
+            idea=idea,
+            instruction_md="# Validate string case\n",
+            test_file_path=test_path,
+            test_code=original_test,
+            edits=[CodeEdit(path=source_path, mode="append_eof", replace="")],
+        )
+        responses = iter([
+            '<<<EDIT path="{}" mode="replace_exact">>>\n'
+            "<<<SEARCH>>>\n"
+            "text that does not occur in the test\n"
+            "<<<REPLACE>>>\n"
+            "fixed test\n"
+            "<<<END EDIT>>>".format(test_path),
+            '<<<EDIT path="{}" mode="replace_exact">>>\n'
+            "<<<SEARCH>>>\n"
+            "  expect(res.success).toBe(false);\n"
+            "<<<REPLACE>>>\n"
+            "  expect(res.success).toBe(true);\n"
+            "<<<END EDIT>>>".format(test_path),
+        ])
+        client = SimpleNamespace(complete_text=lambda **_kwargs: next(responses))
+        profile = SimpleNamespace(
+            all_files=[source_path],
+            subsystems=[],
+            read=lambda _path: "export function validateCaseConsistency() {}\n",
+        )
+
+        repaired = repair_task_draft(
+            client=client,
+            profile=profile,
+            draft=draft,
+            failure_stage="F2P_POSTPATCH_FAILED",
+            diagnostics=(
+                "Expected all F2P tests to pass (passed 14/18).\n"
+                "FAIL AC-1: lowercase check:\nAssertionError: expected true to be false"
+            ),
+        )
+
+        self.assertIn("expect(res.success).toBe(true)", repaired.test_code)
+        self.assertNotIn("expect(res.success).toBe(false)", repaired.test_code)
 
 
 class TestParallelHarborValidation(unittest.TestCase):
@@ -138,6 +231,19 @@ class TestParallelHarborValidation(unittest.TestCase):
 
 
 class TestLLMExtraction(unittest.TestCase):
+    def test_ollama_context_size_can_be_configured_for_low_memory_hosts(self) -> None:
+        with patch.dict(os.environ, {"ZOD_FACTORY_NUM_CTX": "4096"}):
+            self.assertEqual(LLMConfig(provider="ollama", model="gemma4:12b").num_ctx, 4096)
+
+    def test_json_request_does_not_retry_permanent_api_errors(self) -> None:
+        client = LLMClient(LLMConfig(provider="openai", model="gpt-test"))
+        with patch.object(client, "_dispatch", side_effect=LLMRequestError("missing key")) as dispatch:
+            with self.assertRaisesRegex(LLMError, "missing key") as raised:
+                client.complete_json(role="planner", system="", user="{}")
+
+        self.assertNotIn("after retries", str(raised.exception))
+        self.assertEqual(dispatch.call_count, 1)
+
     def test_openai_compat_retries_http_429(self) -> None:
         request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
 

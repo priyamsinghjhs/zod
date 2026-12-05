@@ -38,3 +38,14 @@ The latest `gemma4:12b` attempt is recorded under `gemma4/`. It stopped after
 Ollama returned HTTP 500 during source generation while the machine had less
 than 1 GB of free RAM; it did not produce an additional package. Do not count
 that attempt as a successful generation or Harbor run.
+
+A subsequent `qwen2.5-coder:3b` run exercised retries across the five
+subsystems but produced no accepted package. The model proposed duplicate
+exports, invalid test mocks, and TypeScript-incompatible APIs. Its transcript
+is `qwen3b-final/generation_transcript.txt`; do not count it as a passing run.
+The retry/reporting changes were then covered by the factory unit tests.
+
+The `openai-no-key-check/` diagnostic run verifies that missing credentials
+stop after one request, return a clean CLI error, and write a structured
+`LLM_REQUEST_FAILED` report. It deliberately makes no network request and does
+not validate model access or count as a generated task.

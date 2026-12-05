@@ -42,6 +42,10 @@ from factory.planner import PlannedTaskIdea, plan_single_task
 from factory.repo_analyzer import analyze_repository
 
 
+def _subsystem_retry_order(subsystems: list[Any], preferred_index: int) -> list[Any]:
+    return subsystems[preferred_index:] + subsystems[:preferred_index]
+
+
 def run_factory(config: FactoryConfig) -> dict[str, Any]:
     """Execute the full automated pipeline: verify base -> analyze -> plan -> generate/verify/repair -> package -> Harbor."""
     started = time.perf_counter()
@@ -76,6 +80,7 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
 
     accepted_ideas: list[PlannedTaskIdea] = []
     task_records: list[dict[str, Any]] = []
+    task_failures: list[dict[str, Any]] = []
     jsonl_lines: list[str] = []
 
     def _flush_reports() -> dict[str, Any]:
@@ -90,6 +95,7 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
             "suite_summary": {
                 "tasks_requested": config.task_count,
                 "tasks_generated": len(task_records),
+                "tasks_failed": len(task_failures),
                 "sandbox_verified": sum(1 for r in task_records if r["sandbox"]["f2p_post_passed"] and r["sandbox"]["p2p_passed"]),
                 "harbor_validated": sum(1 for r in task_records if (r["harbor"] or {}).get("harbor_passed")),
                 "total_mutants": sum(len(r["sandbox"]["mutants"]) for r in task_records),
@@ -98,12 +104,21 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                 "difficulties": sorted({r["difficulty"] for r in task_records}),
             },
             "tasks": task_records,
+            "task_failures": task_failures,
         }
         (config.output_dir / "tasks.jsonl").write_text("\n".join(jsonl_lines) + "\n", encoding="utf-8", newline="\n")
         (config.evidence_dir / "validation_report.json").write_text(
             json.dumps(rep, indent=2) + "\n", encoding="utf-8", newline="\n"
         )
         return rep
+
+    def _record_task_failure(idx: int, stage: str, error: Exception) -> None:
+        task_failures.append({
+            "task_id": f"TASK-{idx}",
+            "stage": stage,
+            "error": str(error)[:1000],
+        })
+        _flush_reports()
 
     selected_subsystems = (
         [s for s in profile.subsystems if s.key in set(config.target_subsystems)]
@@ -112,10 +127,13 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
     )
     if not selected_subsystems:
         raise ValueError(f"No matching subsystems for {config.target_subsystems}")
-
     for idx in range(1, config.task_count + 1):
-        sub = selected_subsystems[(idx - 1) % len(selected_subsystems)]
-        avoid_ideas: list[PlannedTaskIdea] = []
+        preferred_subsystem_index = (idx - 1) % len(selected_subsystems)
+        retry_subsystems = _subsystem_retry_order(
+            selected_subsystems,
+            preferred_subsystem_index,
+        )
+        avoid_ideas: dict[str, list[PlannedTaskIdea]] = {}
         t_start = time.perf_counter()
         draft = None
         ver_result = None
@@ -123,15 +141,34 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
         idea = None
 
         for task_attempt in range(5):
-            idea = plan_single_task(
-                client=client,
-                profile=profile,
-                sub=sub,
-                idx=idx,
-                count=config.task_count,
-                accepted=accepted_ideas,
-                avoid_ideas=avoid_ideas,
-            )
+            sub = retry_subsystems[task_attempt % len(retry_subsystems)]
+            subsystem_avoid_ideas = avoid_ideas.setdefault(sub.key, [])
+            try:
+                idea = plan_single_task(
+                    client=client,
+                    profile=profile,
+                    sub=sub,
+                    idx=idx,
+                    count=config.task_count,
+                    accepted=accepted_ideas,
+                    avoid_ideas=subsystem_avoid_ideas,
+                )
+            except LLMError as exc:
+                _record_task_failure(idx, "LLM_REQUEST_FAILED", exc)
+                raise
+            except RuntimeError as exc:
+                repair_history.append(
+                    {
+                        "round": f"plan_{task_attempt}",
+                        "stage": "PLANNING_FAILED",
+                        "error": str(exc)[:500],
+                    }
+                )
+                print(
+                    f"      -> Planner exhausted {sub.key}: {exc}; "
+                    "trying another subsystem if available"
+                )
+                continue
             print(f"\n[4.{idx}/6] Planned {idea.task_id} [{idea.category}/{idea.difficulty}] ({sub.key}): {idea.title}")
             print(f"[5.{idx}/6] Phase A: Implementing & verifying source edits for {idea.task_id} (attempt {task_attempt + 1})...")
             try:
@@ -139,8 +176,11 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                     client=client, profile=profile, idea=idea
                 )
             except Exception as exc:
+                if isinstance(exc, LLMError):
+                    _record_task_failure(idx, "LLM_REQUEST_FAILED", exc)
+                    raise
                 print(f"      -> Source draft failed: {exc}; replanning if attempts remain")
-                avoid_ideas.append(idea)
+                subsystem_avoid_ideas.append(idea)
                 repair_history.append({"round": f"src_{task_attempt}", "stage": "SOURCE_DRAFT_FAILED", "error": str(exc)[:500]})
                 continue
 
@@ -165,18 +205,22 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                 print(f"      -> Source repair round {s_round + 1}: {first_line}")
                 repair_history.append({"round": f"a{task_attempt}_src{s_round}", "stage": "SOURCE_COMPILE_OR_P2P", "error": src_diag[:800]})
                 if s_round < config.max_repair_rounds:
-                    edits = repair_source_edits(
-                        client=client,
-                        profile=profile,
-                        idea=idea,
-                        instruction_md=instruction_md,
-                        edits=edits,
-                        base_files=base_files,
-                        diagnostics=src_diag,
-                    )
+                    try:
+                        edits = repair_source_edits(
+                            client=client,
+                            profile=profile,
+                            idea=idea,
+                            instruction_md=instruction_md,
+                            edits=edits,
+                            base_files=base_files,
+                            diagnostics=src_diag,
+                        )
+                    except LLMError as exc:
+                        _record_task_failure(idx, "LLM_REQUEST_FAILED", exc)
+                        raise
 
             if not src_ok:
-                avoid_ideas.append(idea)
+                subsystem_avoid_ideas.append(idea)
                 print(f"      -> Source implementation failed to compile/pass P2P for {idea.title}; replanning")
                 continue
 
@@ -197,8 +241,11 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                     public_declarations=decls,
                 )
             except Exception as exc:
+                if isinstance(exc, LLMError):
+                    _record_task_failure(idx, "LLM_REQUEST_FAILED", exc)
+                    raise
                 print(f"      -> QA test generation failed: {exc}; replanning if attempts remain")
-                avoid_ideas.append(idea)
+                subsystem_avoid_ideas.append(idea)
                 repair_history.append({"round": f"qa_{task_attempt}", "stage": "QA_FAILED", "error": str(exc)[:500]})
                 continue
 
@@ -240,13 +287,17 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                 extra = f" | {fail_detail}" if fail_detail and fail_detail != first_line else ""
                 print(f"      -> F2P repair round {round_idx + 1} triggered ({stage}): {first_line}{extra}")
                 if round_idx < config.max_repair_rounds:
-                    repaired_draft = repair_task_draft(
-                        client=client,
-                        profile=profile,
-                        draft=draft,
-                        failure_stage=stage,
-                        diagnostics=diag,
-                    )
+                    try:
+                        repaired_draft = repair_task_draft(
+                            client=client,
+                            profile=profile,
+                            draft=draft,
+                            failure_stage=stage,
+                            diagnostics=diag,
+                        )
+                    except LLMError as exc:
+                        _record_task_failure(idx, "LLM_REQUEST_FAILED", exc)
+                        raise
                     if repaired_draft.test_code == draft.test_code and repaired_draft.edits == draft.edits:
                         repair_history.append({
                             "round": f"a{task_attempt}_r{round_idx}",
@@ -259,14 +310,16 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
             if ver_result and ver_result.ok:
                 accepted_ideas.append(idea)
                 break
-            avoid_ideas.append(idea)
+            subsystem_avoid_ideas.append(idea)
             print(f"      -> Verification failed for {idea.title}; replanning another feature in {sub.key}")
 
         if not draft or not idea or not ver_result or not ver_result.ok:
-            raise RuntimeError(
+            failure = RuntimeError(
                 f"TASK-{idx} failed sandbox verification after replanning: "
                 f"{repair_history[-1] if repair_history else 'unknown error'}"
             )
+            _record_task_failure(idx, "GENERATION_EXHAUSTED", failure)
+            raise failure
 
         task_dir = write_harbor_task_package(
             output_dir=config.output_dir,
@@ -413,6 +466,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
         except LLMError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 2
+        except RuntimeError as exc:
             print(f"Error: {exc}", file=sys.stderr)
             return 2
         return 0

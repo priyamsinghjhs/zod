@@ -1,0 +1,36 @@
+diff --git a/packages/zod/src/v4/classic/external.ts b/packages/zod/src/v4/classic/external.ts
+index 95ee454a..98f135fb 100644
+--- a/packages/zod/src/v4/classic/external.ts
++++ b/packages/zod/src/v4/classic/external.ts
+@@ -23,6 +23,7 @@ export {
+   prettifyError,
+   formatError,
+   flattenError,
++  validateCaseConsistency,
+   TimePrecision,
+   util,
+   NEVER,
+diff --git a/packages/zod/src/v4/core/api.ts b/packages/zod/src/v4/core/api.ts
+index 48c26d45..40df04dc 100644
+--- a/packages/zod/src/v4/core/api.ts
++++ b/packages/zod/src/v4/core/api.ts
+@@ -1857,3 +1857,19 @@ export function _stringFormat<Format extends string>(
+   const inst = new Class(def);
+   return inst as any;
+ }
++
++export function validateCaseConsistency(
++  casePattern: "lowercase" | "uppercase" | RegExp
++): checks.$ZodCheck<string> {
++  return _superRefine<string>((input, ctx) => {
++    if (typeof casePattern === "string") {
++      if (casePattern === "lowercase" && input !== input.toLowerCase()) {
++        ctx.addIssue({ code: 'custom', message: 'String must be in lowercase' });
++      } else if (casePattern === "uppercase" && input !== input.toUpperCase()) {
++        ctx.addIssue({ code: 'custom', message: 'String must be in uppercase' });
++      }
++    } else if (!casePattern.test(input)) {
++      ctx.addIssue({ code: 'custom', message: 'String does not match the case pattern' });
++    }
++  });
++}

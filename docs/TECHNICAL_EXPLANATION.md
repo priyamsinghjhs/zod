@@ -13,6 +13,11 @@ symbols, proposals overlapping later upstream commits, and proposals too
 similar to accepted or rejected ideas are filtered before implementation.
 For a five-task run, the planner rotates through the repository's five
 analyzed subsystems and asks for distinct behavior, rules, and public APIs.
+If a proposal cannot be planned or verified, its retries rotate across the
+available subsystems rather than repeatedly exhausting only the preferred one.
+If planning cannot be completed, the validation report records the failed task
+and stage; unrecoverable model API errors stop immediately instead of consuming
+retries in other subsystems.
 
 ## Pipeline
 

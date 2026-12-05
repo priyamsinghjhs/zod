@@ -1,0 +1,35 @@
+version = "1.0"
+
+[task]
+name = "zod-factory/task-01-add-summarizeissues-for-error-aggregation"
+version = "1.0.0"
+description = "Add summarizeIssues for error aggregation"
+keywords = ["zod", "typescript", "api_extension", "easy"]
+
+[metadata]
+author_name = "zod-task-factory"
+task_id = "TASK-1"
+title = "Add summarizeIssues for error aggregation"
+category = "api_extension"
+difficulty = "easy"
+repository = "colinhacks/zod"
+repository_url = "https://github.com/colinhacks/zod"
+base_commit = "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653"
+base_ref = "v4.5.4"
+base_commit_verified = true
+language = "TypeScript"
+test_runner = "vitest"
+license = "MIT"
+harbor_version = "0.25.x"
+
+[verifier]
+timeout_sec = 600.0
+
+[agent]
+timeout_sec = 600.0
+
+[environment]
+build_timeout_sec = 900.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240

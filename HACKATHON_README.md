@@ -25,7 +25,9 @@ API keys. The supported provider names are `openai`, `openai-compatible`,
 
 OpenAI-compatible requests retry HTTP 429 and retryable 5xx responses with
 bounded exponential backoff. A 429 may still stop the run after retries if
-the account is out of quota or the requested model is unavailable.
+the account is out of quota or the requested model is unavailable. The CLI
+reports quota/billing errors separately from rate limits; verify the provider's
+model access, billing, and rate-limit dashboard before repeating a failed run.
 
 ## Install
 
@@ -62,6 +64,14 @@ optional reasoning mode to avoid unnecessary latency:
 ```powershell
 python -m factory.cli generate --repo . --count 5 --provider ollama --model gemma4:12b --skip-harbor --out generated_tasks\gemma4 --evidence validation_evidence\gemma4
 python -m factory.cli validate-harbor --tasks-dir generated_tasks\gemma4 --evidence validation_evidence\gemma4 --workers 2
+```
+
+On memory-constrained hosts, reduce Ollama's context window before generation
+(the default is 8192 tokens). For example:
+
+```powershell
+$env:ZOD_FACTORY_NUM_CTX = "4096"
+python -m factory.cli generate --repo . --count 5 --provider ollama --model gemma4:12b --skip-harbor --out generated_tasks\gemma4-4k --evidence validation_evidence\gemma4-4k
 ```
 
 The factory verifies the base commit, analyzes the repository, builds/reuses a

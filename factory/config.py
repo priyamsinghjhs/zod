@@ -64,7 +64,7 @@ class LLMConfig(BaseModel):
     timeout_sec: float = 180.0
     temperature_planner: float = 0.3
     temperature_author: float = 0.05
-    num_ctx: int = 8192
+    num_ctx: int = Field(default_factory=lambda: int(os.environ.get("ZOD_FACTORY_NUM_CTX", "8192")), gt=0)
 
 
 class FactoryConfig(BaseModel):

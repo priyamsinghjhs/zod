@@ -1,0 +1,14 @@
+[
+  "packages/zod/src/v4/classic/tests/anyunknown.test.ts",
+  "packages/zod/src/v4/classic/tests/apply.test.ts",
+  "packages/zod/src/v4/classic/tests/array.test.ts",
+  "packages/zod/src/v4/classic/tests/base.test.ts",
+  "packages/zod/src/v4/classic/tests/default.test.ts",
+  "packages/zod/src/v4/classic/tests/error-utils.test.ts",
+  "packages/zod/src/v4/classic/tests/error.test.ts",
+  "packages/zod/src/v4/classic/tests/firstparty.test.ts",
+  "packages/zod/src/v4/classic/tests/number.test.ts",
+  "packages/zod/src/v4/classic/tests/object.test.ts",
+  "packages/zod/src/v4/classic/tests/pipe.test.ts",
+  "packages/zod/src/v4/classic/tests/registries.test.ts"
+]

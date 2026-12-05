@@ -1311,7 +1311,7 @@ def repair_task_draft(
                     temperature=0.4,
                     max_tokens=2400,
                 )
-            qa_edit_blocks = extract_edit_blocks(raw_test_fix) if qa_try == 0 else []
+            qa_edit_blocks = extract_edit_blocks(raw_test_fix)
             cand2 = ""
             q_errs: list[str] = []
             if qa_edit_blocks:

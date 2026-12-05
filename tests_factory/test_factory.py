@@ -32,6 +32,7 @@ from factory.generator import (
     GeneratedTaskDraft,
     _extract_failing_test_block,
     _qualify_bare_zod_core_refs,
+    _file_specific_ts_hints,
     _wire_external_reexports,
     apply_edits_in_memory,
     repair_task_draft,
@@ -435,6 +436,15 @@ class TestPlannerGuards(unittest.TestCase):
 
 
 class TestGeneratorAndMutator(unittest.TestCase):
+    def test_parse_module_hints_fix_type_only_runtime_error(self) -> None:
+        hints = _file_specific_ts_hints("packages/zod/src/v4/classic/parse.ts")
+
+        self.assertIn("TS1361", hints)
+        self.assertIn("replace that value use with the already imported `ZodRealError`", hints)
+        self.assertIn("do NOT remove its `type` modifier", hints)
+        self.assertIn("use `new ZodRealError(issues)`", hints)
+        self.assertIn("it has no `.create()` method", hints)
+
     def test_leak_guard_and_test_validation(self) -> None:
         with self.assertRaises(ValueError):
             sanitize_instruction_md("Check fix.patch for details", "packages/zod/src/v4/classic/tests/x.feature.test.ts")

@@ -533,7 +533,7 @@ def _file_specific_ts_hints(rel_path: str) -> str:
         )
     if rel_path.endswith("classic/parse.ts"):
         return (
-            "- In `classic/parse.ts`, validate schemas ONLY via `safeParse(schema, value)` or `parse(schema, value)` (NEVER `schema._parse(...)` or `core._...`). Use `ZodRealError` as value (`ZodError` is type-only) and NEVER redeclare `ZodSafeParseResult`.\n"
+            "- In `classic/parse.ts`, validate schemas ONLY via `safeParse(schema, value)` or `parse(schema, value)` (NEVER `schema._parse(...)` or `core._...`). On TS1361 or any runtime use of `ZodError`, replace that value use with the already imported `ZodRealError`; keep `ZodError` only in type positions and do NOT remove its `type` modifier. `ZodRealError` is a constructor: use `new ZodRealError(issues)` when direct construction is required; it has no `.create()` method. NEVER redeclare `ZodSafeParseResult`.\n"
         )
     if rel_path.endswith("core/json-schema-processors.ts"):
         return (
@@ -877,6 +877,7 @@ def repair_source_edits(
                 role=f"repair_source_{idea.task_id}",
                 system=(
                     "Fix the TypeScript compiler / build / P2P errors in these Zod v4.5.4 source edits.\n"
+                    "- On TS1361 (`X` cannot be used as a value because it was imported using `import type`), replace the runtime use with the correct already-imported runtime value; in `classic/parse.ts`, use `ZodRealError` and keep `ZodError` type-only. `ZodRealError` is constructible with `new ZodRealError(issues)` and has no `.create()` method.\n"
                     "Inspect <<<PATCHED_EXCERPT>>> showing the exact broken lines.\n"
                     "Output replacement <<<EDIT path=\"...\" mode=\"append_eof\">>> (preferred for new exports) or mode=\"replace_exact\" blocks "
                     "against the ORIGINAL base files. Never emit edits for .test.ts files."

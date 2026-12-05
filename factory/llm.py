@@ -291,6 +291,11 @@ class LLMClient:
                     error=str(exc)[:300],
                 )
             )
+            if isinstance(exc, httpx.TimeoutException):
+                raise LLMError(
+                    f"LLM text call role={role} timed out after {self.config.timeout_sec:g}s. "
+                    "Increase the limit with --llm-timeout-sec or ZOD_FACTORY_TIMEOUT_SEC."
+                ) from exc
             raise LLMError(f"LLM text call role={role} failed: {exc}") from exc
 
     def complete_json(

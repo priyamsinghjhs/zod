@@ -74,6 +74,10 @@ $env:ZOD_FACTORY_NUM_CTX = "4096"
 python -m factory.cli generate --repo . --count 5 --provider ollama --model gemma4:12b --skip-harbor --out generated_tasks\gemma4-4k --evidence validation_evidence\gemma4-4k
 ```
 
+Slow local models can exceed the default 180-second request timeout. Increase it
+for one run with `--llm-timeout-sec 600`, or set
+`$env:ZOD_FACTORY_TIMEOUT_SEC = "600"` in PowerShell.
+
 The factory verifies the base commit, analyzes the repository, builds/reuses a
 Docker verification image, generates each feature and its tests, checks the
 patch in Docker, and packages accepted tasks. Harbor `nop` and `oracle`

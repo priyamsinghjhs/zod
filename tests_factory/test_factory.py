@@ -149,6 +149,13 @@ class TestDockerSetup(unittest.TestCase):
         self.assertEqual(result, 2)
         self.assertEqual(stderr.getvalue(), f"Error: {message}\n")
 
+    def test_cli_llm_timeout_option_sets_request_timeout(self) -> None:
+        with patch("factory.cli.run_factory") as run_factory:
+            result = main(["generate", "--llm-timeout-sec", "600"])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(run_factory.call_args.args[0].llm.timeout_sec, 600)
+
     def test_cli_reports_llm_failure_without_traceback(self) -> None:
         stderr = io.StringIO()
         with patch("factory.cli.run_factory", side_effect=LLMError("rate limit persisted")):
@@ -289,6 +296,16 @@ class TestParallelHarborValidation(unittest.TestCase):
 
 
 class TestLLMExtraction(unittest.TestCase):
+    def test_llm_timeout_can_be_configured_with_environment_variable(self) -> None:
+        with patch.dict(os.environ, {"ZOD_FACTORY_TIMEOUT_SEC": "600"}):
+            self.assertEqual(LLMConfig().timeout_sec, 600)
+
+    def test_text_timeout_error_suggests_increasing_timeout(self) -> None:
+        client = LLMClient(LLMConfig(provider="ollama", model="gemma4:12b", timeout_sec=600))
+        with patch.object(client, "_dispatch", side_effect=httpx.ReadTimeout("timed out")):
+            with self.assertRaisesRegex(LLMError, "timed out after 600s.*--llm-timeout-sec"):
+                client.complete_text(role="repair_qa_ts_TASK-1", system="", user="")
+
     def test_ollama_context_size_can_be_configured_for_low_memory_hosts(self) -> None:
         with patch.dict(os.environ, {"ZOD_FACTORY_NUM_CTX": "4096"}):
             self.assertEqual(LLMConfig(provider="ollama", model="gemma4:12b").num_ctx, 4096)

@@ -61,7 +61,10 @@ class LLMConfig(BaseModel):
     model: str = Field(default_factory=lambda: os.environ.get("ZOD_FACTORY_MODEL", "qwen2.5-coder:3b"))
     base_url: str = Field(default_factory=lambda: os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"))
     api_key_env: str | None = None
-    timeout_sec: float = 180.0
+    timeout_sec: float = Field(
+        default_factory=lambda: float(os.environ.get("ZOD_FACTORY_TIMEOUT_SEC", "180.0")),
+        gt=0,
+    )
     temperature_planner: float = 0.3
     temperature_author: float = 0.05
     num_ctx: int = Field(default_factory=lambda: int(os.environ.get("ZOD_FACTORY_NUM_CTX", "8192")), gt=0)

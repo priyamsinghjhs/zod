@@ -417,6 +417,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     gen.add_argument("--count", type=int, default=5)
     gen.add_argument("--provider", default="ollama")
     gen.add_argument("--model", default="qwen2.5-coder:3b")
+    gen.add_argument(
+        "--llm-timeout-sec",
+        type=float,
+        default=LLMConfig().timeout_sec,
+        help="LLM request timeout in seconds (default: ZOD_FACTORY_TIMEOUT_SEC or 180)",
+    )
     gen.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     gen.add_argument("--max-repairs", type=int, default=2)
     gen.add_argument(
@@ -442,6 +448,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "generate":
+        if args.llm_timeout_sec <= 0:
+            parser.error("--llm-timeout-sec must be greater than 0")
         repo_dir = args.repo.resolve()
         out_dir = args.out if args.out.is_absolute() else (repo_dir / args.out)
         evidence_dir = args.evidence if args.evidence.is_absolute() else (repo_dir / args.evidence)
@@ -458,7 +466,11 @@ def main(argv: list[str] | None = None) -> int:
             run_mutation=not args.skip_mutation,
             strict_clean=args.strict_clean,
             target_subsystems=list(args.subsystem or []),
-            llm=LLMConfig(provider=args.provider, model=args.model),
+            llm=LLMConfig(
+                provider=args.provider,
+                model=args.model,
+                timeout_sec=args.llm_timeout_sec,
+            ),
         )
         try:
             run_factory(cfg)

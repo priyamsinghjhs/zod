@@ -1,123 +1,38 @@
 {
-  "generated_at": "2026-12-05T04:56:54Z",
+  "generated_at": "2026-12-05T06:02:13Z",
   "repository": "https://github.com/colinhacks/zod",
   "base_ref": "v4.5.4",
   "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
   "harbor_version": "0.25.x",
-  "elapsed_sec": 1144.64,
+  "elapsed_sec": 727.15,
   "llm_telemetry": {
-    "total_calls": 10,
-    "successful_calls": 9,
+    "total_calls": 5,
+    "successful_calls": 4,
     "failed_calls": 1,
-    "total_latency_ms": 902981,
-    "total_prompt_tokens": 18941,
-    "total_completion_tokens": 3447,
+    "total_latency_ms": 611451,
+    "total_prompt_tokens": 7553,
+    "total_completion_tokens": 1732,
     "models_used": [
       "ollama:gemma4:12b"
     ]
   },
   "suite_summary": {
     "tasks_requested": 5,
-    "tasks_generated": 2,
-    "tasks_failed": 0,
-    "sandbox_verified": 2,
+    "tasks_generated": 0,
+    "tasks_failed": 1,
+    "sandbox_verified": 0,
     "harbor_validated": 0,
-    "total_mutants": 3,
-    "killed_mutants": 3,
-    "categories": [
-      "api_extension",
-      "schema_rule"
-    ],
-    "difficulties": [
-      "easy",
-      "medium"
-    ]
+    "total_mutants": 0,
+    "killed_mutants": 0,
+    "categories": [],
+    "difficulties": []
   },
-  "tasks": [
+  "tasks": [],
+  "task_failures": [
     {
       "task_id": "TASK-1",
-      "folder": "task-01-add-summarizeissues-for-error-aggregation",
-      "title": "Add summarizeIssues for error aggregation",
-      "category": "api_extension",
-      "difficulty": "easy",
-      "subsystem": "error_diagnostics",
-      "target_files": [
-        "packages/zod/src/v4/core/errors.ts"
-      ],
-      "public_symbols": [
-        "summarizeIssues"
-      ],
-      "test_file_path": "packages/zod/src/v4/classic/tests/summarize-issues.feature.test.ts",
-      "elapsed_sec": 642.77,
-      "repair_rounds": 0,
-      "repair_history": [],
-      "sandbox": {
-        "f2p_pre_passed": false,
-        "f2p_post_passed": true,
-        "f2p_total_tests": 15,
-        "f2p_passed_tests": 15,
-        "p2p_passed": true,
-        "tsc_passed": true,
-        "build_passed": true,
-        "mutation_score": 1.0,
-        "mutants": [
-          {
-            "name": "empty_fallback_array_1",
-            "description": "Mutate `x ?? []` fallback operand to constant empty array `[]` on `const path = toDotPath(issue.path ?? []);`",
-            "file_path": "packages/zod/src/v4/core/errors.ts",
-            "killed": true,
-            "exit_code": 1
-          },
-          {
-            "name": "drop_array_push_2",
-            "description": "Replace `.push(...)` accumulation statement with no-op `void 0;` on `messages.push(issue.message);`",
-            "file_path": "packages/zod/src/v4/core/errors.ts",
-            "killed": true,
-            "exit_code": 1
-          }
-        ]
-      },
-      "harbor": null
-    },
-    {
-      "task_id": "TASK-2",
-      "folder": "task-02-add-alphanumeric-validation-check",
-      "title": "Add alphanumeric validation check",
-      "category": "schema_rule",
-      "difficulty": "medium",
-      "subsystem": "string_validation_rules",
-      "target_files": [
-        "packages/zod/src/v4/core/api.ts",
-        "packages/zod/src/v4/core/checks.ts"
-      ],
-      "public_symbols": [
-        "alphanumeric"
-      ],
-      "test_file_path": "packages/zod/src/v4/classic/tests/alphanumeric.feature.test.ts",
-      "elapsed_sec": 501.42,
-      "repair_rounds": 0,
-      "repair_history": [],
-      "sandbox": {
-        "f2p_pre_passed": false,
-        "f2p_post_passed": true,
-        "f2p_total_tests": 15,
-        "f2p_passed_tests": 15,
-        "p2p_passed": true,
-        "tsc_passed": true,
-        "build_passed": true,
-        "mutation_score": 1.0,
-        "mutants": [
-          {
-            "name": "invert_if_negation_1",
-            "description": "Remove boolean negation in conditional guard `if (!...)` on `if (!/^[a-zA-Z0-9]*$/.test(input)) {`",
-            "file_path": "packages/zod/src/v4/core/api.ts",
-            "killed": true,
-            "exit_code": 1
-          }
-        ]
-      },
-      "harbor": null
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM text call role=repair_qa_ts_TASK-1 failed: timed out"
     }
-  ],
-  "task_failures": []
+  ]
 }

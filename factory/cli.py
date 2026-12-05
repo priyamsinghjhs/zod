@@ -37,7 +37,7 @@ from factory.generator import (
 from factory.git_utils import resolve_commit, verify_clean_base
 from factory.harbor_packager import write_harbor_task_package
 from factory.harbor_runner import validate_task_with_harbor
-from factory.llm import LLMClient, LLMError, LLMTelemetry
+from .llm import LLMClient, LLMError, LLMTelemetry
 from factory.planner import PlannedTaskIdea, plan_single_task
 from factory.repo_analyzer import analyze_repository
 

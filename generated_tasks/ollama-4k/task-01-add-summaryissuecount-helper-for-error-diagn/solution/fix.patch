@@ -1,0 +1,29 @@
+diff --git a/packages/zod/src/v4/classic/external.ts b/packages/zod/src/v4/classic/external.ts
+index 95ee454a..eaed42a7 100644
+--- a/packages/zod/src/v4/classic/external.ts
++++ b/packages/zod/src/v4/classic/external.ts
+@@ -23,6 +23,7 @@ export {
+   prettifyError,
+   formatError,
+   flattenError,
++  summaryIssueCount,
+   TimePrecision,
+   util,
+   NEVER,
+diff --git a/packages/zod/src/v4/core/errors.ts b/packages/zod/src/v4/core/errors.ts
+index 862d0e4d..a98642f1 100644
+--- a/packages/zod/src/v4/core/errors.ts
++++ b/packages/zod/src/v4/core/errors.ts
+@@ -544,3 +544,12 @@ export function prettifyError(error: StandardSchemaV1.FailureResult): string {
+   // Convert Map to formatted string
+   return lines.join("\n");
+ }
++
++export function summaryIssueCount(error: $ZodError<any> | readonly $ZodIssueBase[]): number {
++  const issues = "issues" in error ? error.issues : error;
++  let count = 0;
++  for (const _ of issues) {
++    count++;
++  }
++  return count;
++}

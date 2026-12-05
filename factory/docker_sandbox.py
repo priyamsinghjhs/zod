@@ -25,6 +25,19 @@ class DockerEngineError(RuntimeError):
     """Raised when Docker Engine keeps failing sandbox commands."""
 
 
+def _run_docker(args: list[str], **kwargs: Any) -> subprocess.CompletedProcess[Any]:
+    try:
+        return subprocess.run(args, **kwargs)
+    except OSError as exc:
+        if getattr(exc, "winerror", None) == 1455:
+            raise DockerEngineError(
+                "Windows could not start Docker because the paging file is too small "
+                "(WinError 1455). Increase the Windows virtual memory/page file or close "
+                "memory-heavy applications, then restart Docker Desktop and retry."
+            ) from exc
+        raise
+
+
 @dataclass
 class MutantResult:
     name: str
@@ -65,7 +78,7 @@ def ensure_base_image(
 ) -> None:
     """Build the cached Docker base image if not already present locally."""
     try:
-        inspect = subprocess.run(
+        inspect = _run_docker(
             ["docker", "image", "inspect", docker_image],
             capture_output=True,
             text=True,
@@ -83,7 +96,7 @@ def ensure_base_image(
         tmp_path = Path(tmp)
         dockerfile = render_dockerfile(repo_url=repo_url, base_commit=base_commit)
         (tmp_path / "Dockerfile").write_text(dockerfile, encoding="utf-8", newline="\n")
-        proc = subprocess.run(
+        proc = _run_docker(
             ["docker", "build", "-t", docker_image, str(tmp_path)],
             capture_output=True,
             text=True,
@@ -110,7 +123,7 @@ def _tar_bytes(files: dict[str, str]) -> bytes:
 def _copy_into_container(cid: str, files: dict[str, str]) -> None:
     payload = _tar_bytes(files)
     for attempt in range(3):
-        proc = subprocess.run(
+        proc = _run_docker(
             ["docker", "exec", "-i", cid, "tar", "-xf", "-", "-C", "/app"],
             input=payload,
             capture_output=True,
@@ -125,7 +138,7 @@ def _copy_into_container(cid: str, files: dict[str, str]) -> None:
 
 def _exec_container(cid: str, cmd: str, *, timeout: int = 300) -> subprocess.CompletedProcess[str]:
     for attempt in range(3):
-        proc = subprocess.run(
+        proc = _run_docker(
             ["docker", "exec", cid, "sh", "-c", cmd],
             capture_output=True,
             text=True,
@@ -173,7 +186,7 @@ def verify_source_patch_in_docker(
     if not changed_files:
         return False, "No source files were modified by the edits.", ""
 
-    start = subprocess.run(
+    start = _run_docker(
         ["docker", "run", "-d", "--rm", docker_image, "sleep", "600"],
         capture_output=True,
         text=True,
@@ -210,7 +223,7 @@ def verify_source_patch_in_docker(
 
         return True, "", patch_text
     finally:
-        subprocess.run(["docker", "rm", "-f", cid], capture_output=True)
+        _run_docker(["docker", "rm", "-f", cid], capture_output=True)
 
 
 def _parse_vitest_json_report(raw_stdout: str) -> tuple[int, int, str]:
@@ -249,7 +262,7 @@ def verify_and_mutate_in_docker(
     run_mutation: bool = True,
 ) -> SandboxVerificationResult:
     """Run full F2P-before, patch, tsc, build, F2P-after, P2P, and mutation testing inside Docker."""
-    start = subprocess.run(
+    start = _run_docker(
         ["docker", "run", "-d", "--rm", docker_image, "sleep", "900"],
         capture_output=True,
         text=True,
@@ -410,4 +423,4 @@ def verify_and_mutate_in_docker(
             mutants=mutant_results,
         )
     finally:
-        subprocess.run(["docker", "rm", "-f", cid], capture_output=True)
+        _run_docker(["docker", "rm", "-f", cid], capture_output=True)

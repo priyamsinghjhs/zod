@@ -114,6 +114,13 @@ class TestDockerSetup(unittest.TestCase):
 
         self.assertEqual(run.call_count, 3)
 
+    def test_exec_reports_windows_paging_file_exhaustion(self) -> None:
+        resource_error = OSError("paging file too small")
+        resource_error.winerror = 1455
+        with patch("factory.docker_sandbox.subprocess.run", side_effect=resource_error):
+            with self.assertRaisesRegex(DockerEngineError, "WinError 1455.*page file"):
+                _exec_container("container-id", "pnpm test")
+
     def test_missing_docker_cli_has_actionable_error(self) -> None:
         with patch("factory.docker_sandbox.subprocess.run", side_effect=FileNotFoundError("docker")):
             with self.assertRaisesRegex(DockerUnavailableError, "Install Docker Desktop"):
@@ -131,6 +138,16 @@ class TestDockerSetup(unittest.TestCase):
 
         self.assertEqual(result, 2)
         self.assertEqual(stderr.getvalue(), "Error: Docker CLI was not found\n")
+
+    def test_cli_reports_docker_engine_failure_without_traceback(self) -> None:
+        stderr = io.StringIO()
+        message = "Windows could not start Docker (WinError 1455)"
+        with patch("factory.cli.run_factory", side_effect=DockerEngineError(message)):
+            with redirect_stderr(stderr):
+                result = main(["generate", "--skip-harbor"])
+
+        self.assertEqual(result, 2)
+        self.assertEqual(stderr.getvalue(), f"Error: {message}\n")
 
     def test_cli_reports_llm_failure_without_traceback(self) -> None:
         stderr = io.StringIO()

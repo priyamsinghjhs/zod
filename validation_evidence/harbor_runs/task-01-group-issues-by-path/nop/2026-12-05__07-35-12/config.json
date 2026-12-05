@@ -1,0 +1,18 @@
+{
+    "job_name": "2026-12-05__07-35-12",
+    "jobs_dir": "C:\\Users\\91895\\zod\\validation_evidence\\harbor_runs\\task-01-group-issues-by-path\\nop",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "C:\\Users\\91895\\zod\\generated_tasks\\task-01-group-issues-by-path"
+        }
+    ]
+}

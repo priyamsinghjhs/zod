@@ -1,0 +1,137 @@
+{
+  "generated_at": "2026-12-05T02:08:08Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "elapsed_sec": 1030.59,
+  "llm_telemetry": {
+    "total_calls": 21,
+    "successful_calls": 21,
+    "failed_calls": 0,
+    "total_latency_ms": 388870,
+    "total_prompt_tokens": 43680,
+    "total_completion_tokens": 7882,
+    "models_used": [
+      "ollama:qwen2.5-coder:3b"
+    ]
+  },
+  "suite_summary": {
+    "tasks_requested": 5,
+    "tasks_generated": 1,
+    "sandbox_verified": 1,
+    "harbor_validated": 1,
+    "total_mutants": 3,
+    "killed_mutants": 3,
+    "categories": [
+      "api_extension"
+    ],
+    "difficulties": [
+      "easy"
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "TASK-1",
+      "folder": "task-01-group-issues-by-path",
+      "title": "Group Issues by Path",
+      "category": "api_extension",
+      "difficulty": "easy",
+      "subsystem": "error_diagnostics",
+      "target_files": [
+        "packages/zod/src/v4/core/errors.ts"
+      ],
+      "public_symbols": [
+        "groupByPath"
+      ],
+      "test_file_path": "packages/zod/src/v4/classic/tests/group-by-path.feature.test.ts",
+      "elapsed_sec": 1029.82,
+      "repair_rounds": 6,
+      "repair_history": [
+        {
+          "round": "a0_src0",
+          "stage": "SOURCE_COMPILE_OR_P2P",
+          "error": "packages/zod/src/v4/core/errors.ts:580:29 - error TS2339: Property 'issues' does not exist on type '$ZodIssueBase'.\n\n580     if (Array.isArray(issue.issues)) {\n                                ~~~~~~\n\npackages/zod/src/v4/core/errors.ts:581:45 - error TS2339: Property 'issues' does not exist on type '$ZodIssueBase'.\n\n581       flattened.push(...flattenIssues(issue.issues));\n                                                ~~~~~~\n\npackages/zod/src/v4/core/errors.ts:597:29 - error TS2339: Property 'issues' does not exist on type '$ZodIssueBase'.\n\n597     if (Array.isArray(issue.issues)) {\n                                ~~~~~~\n\npackages/zod/src/v4/core/errors.ts:598:29 - error TS2353: Object literal may only specify known properties, and 'issues' does not exist in type '$ZodIssueBase'.\n\n598    "
+        },
+        {
+          "round": "a0_r0",
+          "stage": "F2P_POSTPATCH_FAILED",
+          "error": "Expected all F2P tests to pass (passed 10/18).\nFAIL AC-1: Multiple issues:\nAssertionError: expected 'No critical issues found.' to be '2 issues: name, count' // Object.is equality\n    at /app/packages/zod/src/v4/classic/tests/summarize-issues.feature.test.ts:16:21\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///"
+        },
+        {
+          "round": "a0_r1",
+          "stage": "F2P_POSTPATCH_FAILED",
+          "error": "Expected all F2P tests to pass (passed 6/12).\nFAIL summarizeIssues handles multiple issues:\nAssertionError: expected 'No issues found.' to be '2 issues: name, count' // Object.is equality\n    at /app/packages/zod/src/v4/classic/tests/summarize-issues.feature.test.ts:15:17\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at "
+        },
+        {
+          "round": "a0_r2",
+          "stage": "F2P_POSTPATCH_FAILED",
+          "error": "Expected all F2P tests to pass (passed 4/12).\nFAIL summarizeIssues handles multiple issues:\nAssertionError: expected 'No issues found.' to be '2 issues: a, b' // Object.is equality\n    at /app/packages/zod/src/v4/classic/tests/summarize-issues.feature.test.ts:8:37\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    at file:///"
+        },
+        {
+          "round": "a1_src0",
+          "stage": "SOURCE_COMPILE_OR_P2P",
+          "error": "packages/zod/src/v4/core/errors.ts:548:28 - error TS6133: 'T' is declared but its value is never read.\n\n548 export function groupByPath<T>(issues: readonly $ZodIssueBase[]): Record<string, $ZodIssueBase[]> {\n                               ~~~\n\n\nFound 1 error in packages/zod/src/v4/core/errors.ts:548"
+        },
+        {
+          "round": "a1_src1",
+          "stage": "SOURCE_COMPILE_OR_P2P",
+          "error": "packages/zod/src/v4/core/errors.ts:548:28 - error TS6133: 'T' is declared but its value is never read.\n\n548 export function groupByPath<T>(issues: readonly $ZodIssueBase[]): Record<string, $ZodIssueBase[]> {\n                               ~~~\n\n\nFound 1 error in packages/zod/src/v4/core/errors.ts:548"
+        }
+      ],
+      "sandbox": {
+        "f2p_pre_passed": false,
+        "f2p_post_passed": true,
+        "f2p_total_tests": 15,
+        "f2p_passed_tests": 15,
+        "p2p_passed": true,
+        "tsc_passed": true,
+        "build_passed": true,
+        "mutation_score": 1.0,
+        "mutants": [
+          {
+            "name": "empty_fallback_array_1",
+            "description": "Mutate `x ?? []` fallback operand to constant empty array `[]` on `const path = toDotPath(issue.path ?? []);`",
+            "file_path": "packages/zod/src/v4/core/errors.ts",
+            "killed": true,
+            "exit_code": 1
+          },
+          {
+            "name": "invert_if_negation_2",
+            "description": "Remove boolean negation in conditional guard `if (!...)` on `if (!grouped[path]) {`",
+            "file_path": "packages/zod/src/v4/core/errors.ts",
+            "killed": true,
+            "exit_code": 1
+          },
+          {
+            "name": "drop_array_push_3",
+            "description": "Replace `.push(...)` accumulation statement with no-op `void 0;` on `grouped[path].push(issue);`",
+            "file_path": "packages/zod/src/v4/core/errors.ts",
+            "killed": true,
+            "exit_code": 1
+          }
+        ]
+      },
+      "harbor": {
+        "task_folder": "task-01-group-issues-by-path",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\harbor_runs\\task-01-group-issues-by-path\\nop\\2026-12-05__07-35-12\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\harbor_runs\\task-01-group-issues-by-path\\oracle\\2026-12-05__07-36-35\\result.json",
+          "error": ""
+        }
+      }
+    }
+  ]
+}

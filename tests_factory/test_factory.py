@@ -1,0 +1,356 @@
+"""Unit tests for the automated Zod Coding Task Factory."""
+
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from unittest.mock import patch
+
+from harbor.models.task.task import Task
+
+from factory.config import DEFAULT_BASE_COMMIT
+from factory.docker_sandbox import DockerUnavailableError, _parse_vitest_json_report, ensure_base_image
+from factory.cli import main
+from factory.generator import (
+    CodeEdit,
+    GeneratedTaskDraft,
+    _extract_failing_test_block,
+    _qualify_bare_zod_core_refs,
+    _wire_external_reexports,
+    apply_edits_in_memory,
+    sanitize_instruction_md,
+    validate_edits_static,
+    validate_test_code,
+)
+from factory.git_utils import resolve_commit, verify_clean_base
+from factory.harbor_packager import write_harbor_task_package
+from factory.llm import LLMError, extract_code_block, extract_edit_blocks, extract_json_object
+from factory.mutator import generate_mutants
+from factory.planner import PlannedTaskIdea, is_bugfix_proposal, overlaps_upstream
+from factory.repo_analyzer import analyze_repository
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+
+
+class TestDockerSetup(unittest.TestCase):
+    def test_missing_docker_cli_has_actionable_error(self) -> None:
+        with patch("factory.docker_sandbox.subprocess.run", side_effect=FileNotFoundError("docker")):
+            with self.assertRaisesRegex(DockerUnavailableError, "Install Docker Desktop"):
+                ensure_base_image(
+                    docker_image="zod-harbor-base:v4.5.4",
+                    repo_url="https://github.com/colinhacks/zod",
+                    base_commit=DEFAULT_BASE_COMMIT,
+                )
+
+    def test_cli_reports_missing_docker_without_traceback(self) -> None:
+        stderr = io.StringIO()
+        with patch("factory.cli.run_factory", side_effect=DockerUnavailableError("Docker CLI was not found")):
+            with redirect_stderr(stderr):
+                result = main(["generate", "--skip-harbor"])
+
+        self.assertEqual(result, 2)
+        self.assertEqual(stderr.getvalue(), "Error: Docker CLI was not found\n")
+
+
+class TestLLMExtraction(unittest.TestCase):
+    def test_extracts_json_with_think_and_fences(self) -> None:
+        raw = '<think>reasoning {not json}</think>\n```json\n{"a": 1, "b": "{braces}"}\n```'
+        self.assertEqual(extract_json_object(raw), {"a": 1, "b": "{braces}"})
+
+    def test_rejects_missing_json(self) -> None:
+        with self.assertRaises(LLMError):
+            extract_json_object("plain text only")
+
+    def test_extracts_code_and_edit_blocks(self) -> None:
+        code = extract_code_block('Here:\n```ts\nimport { expect, test } from "vitest";\ntest("x", () => expect(1).toBe(1));\n```')
+        self.assertIn('from "vitest"', code)
+        edits = extract_edit_blocks(
+            '<<<EDIT path="packages/zod/src/v4/core/errors.ts" mode="replace_exact">>>\n'
+            "<<<SEARCH>>>\nexport function a() {}\n<<<REPLACE>>>\nexport function a() {}\nexport function b() {}\n<<<END EDIT>>>"
+        )
+        self.assertEqual(len(edits), 1)
+        self.assertEqual(edits[0]["path"], "packages/zod/src/v4/core/errors.ts")
+        stray_fence = extract_edit_blocks(
+            '<<<EDIT path="packages/zod/src/v4/core/errors.ts" mode="append_eof">>>\n'
+            "<<<REPLACE>>>\nexport const x = 1;\n```\n<<<END EDIT>>>"
+        )
+        self.assertEqual(stray_fence[0]["replace"], "export const x = 1;")
+        unclosed = extract_edit_blocks(
+            '<<<EDIT path="packages/zod/src/v4/core/errors.ts" mode="append_eof">>>\n'
+            "<<<REPLACE>>>\nexport function helper() { return 42; }"
+        )
+        self.assertEqual(len(unclosed), 1)
+        self.assertEqual(unclosed[0]["replace"], "export function helper() { return 42; }")
+
+
+class TestGitAndRepoAnalysis(unittest.TestCase):
+    def test_resolves_v454_and_verifies_clean_upstream(self) -> None:
+        sha = resolve_commit(REPO_ROOT, "v4.5.4")
+        self.assertEqual(sha, DEFAULT_BASE_COMMIT)
+        verify_clean_base(REPO_ROOT, sha, strict_clean=False)
+
+    def test_analyzes_five_subsystems_and_valid_p2p(self) -> None:
+        profile = analyze_repository(REPO_ROOT, DEFAULT_BASE_COMMIT, p2p_sample_size=10)
+        self.assertEqual(profile.kind, "zod-vitest")
+        self.assertEqual(len(profile.subsystems), 5)
+        self.assertEqual(len(profile.pass_to_pass_tests), 10)
+        self.assertTrue(all(p.endswith(".test.ts") for p in profile.pass_to_pass_tests))
+        self.assertTrue(any("currencyCode" in c for c in profile.upstream_after_base))
+
+
+class TestPlannerGuards(unittest.TestCase):
+    def test_rejects_bugfix_proposals(self) -> None:
+        self.assertTrue(is_bugfix_proposal("Fix crash on recursive union", "Fixes a regression", "feature"))
+        self.assertTrue(is_bugfix_proposal("Bugfix for parsing", "Handles error", "bugfix_hardening"))
+        self.assertFalse(is_bugfix_proposal("Add schema summary formatter", "Adds new helper", "api_extension"))
+
+    def test_detects_upstream_feature_overlap(self) -> None:
+        upstream = ["cc4cd4ee feat: add z.currencyCode() over a vendored ISO 4217 list"]
+        self.assertIsNotNone(overlaps_upstream("Add currencyCode validator", ["z.currencyCode"], upstream))
+        self.assertIsNone(overlaps_upstream("Add error path filtering helper", ["filterErrorIssues"], upstream))
+
+
+class TestGeneratorAndMutator(unittest.TestCase):
+    def test_leak_guard_and_test_validation(self) -> None:
+        with self.assertRaises(ValueError):
+            sanitize_instruction_md("Check fix.patch for details", "packages/zod/src/v4/classic/tests/x.feature.test.ts")
+        scrubbed = sanitize_instruction_md(
+            "Run packages/zod/src/v4/classic/tests/x.feature.test.ts",
+            "packages/zod/src/v4/classic/tests/x.feature.test.ts",
+        )
+        self.assertNotIn("x.feature.test.ts", scrubbed)
+        clean = sanitize_instruction_md("# Add feature\nDetails here.", "packages/zod/src/v4/classic/tests/x.feature.test.ts")
+        self.assertTrue(clean.endswith("\n"))
+
+        issues = validate_test_code('import { expect, test } from "vitest"; test("a", () => { console.log(1); expect(1).toBe(1); });')
+        self.assertTrue(any("console" in i for i in issues))
+        self.assertEqual(
+            validate_test_code('import { expect, test } from "vitest"; test("a", () => { expect(1).toBe(1); });'),
+            [],
+        )
+        manual_issue = validate_test_code(
+            'import { expect, test } from "vitest";\n'
+            'import { z, summarizeIssues } from "zod/v4";\n'
+            'test("summarizes issues", () => { expect(summarizeIssues([{ message: "bad", code: "invalid_type" }])).toBeDefined(); });\n'
+            'test("parses input", () => { expect(z.string().safeParse(1).success).toBe(false); });',
+            required_symbols=["summarizeIssues"],
+        )
+        self.assertTrue(any("hand-crafted { code, message }" in issue for issue in manual_issue))
+        self.assertEqual(
+            validate_test_code(
+                'import { expect, test } from "vitest";\n'
+                'import type {\n  $ZodError,\n} from "zod/v4/core";\n'
+                'import { groupIssues } from "zod/v4";\n'
+                'test("a", () => { const fn: (e: $ZodError) => unknown = groupIssues; expect(fn).toBeDefined(); });',
+                required_symbols=["groupIssues"],
+            ),
+            [],
+        )
+        self.assertTrue(
+            any(
+                "undeclared `$ZodError`" in msg
+                for msg in validate_test_code(
+                    'import { expect, test } from "vitest"; test("a", () => { const x: $ZodError = null as any; expect(x).toBeNull(); });'
+                )
+            )
+        )
+        # String literals & comments mentioning $ZodError must NOT trigger undeclared error
+        self.assertEqual(
+            validate_test_code(
+                'import { expect, test } from "vitest";\n'
+                '// handles $ZodError safely\n'
+                'test("formats $ZodError", () => { expect(1).toBe(1); });'
+            ),
+            [],
+        )
+        qualified = _qualify_bare_zod_core_refs(
+            'import { expect, test } from "vitest";\n'
+            'import { z, $ZodError, groupIssues } from "zod/v4";\n'
+            'test("for $ZodError", () => {\n'
+            '  const err = null as unknown as $ZodError;\n'
+            '  expect(groupIssues(err)).toBeDefined();\n'
+            '});'
+        )
+        self.assertIn('import { z, groupIssues } from "zod/v4";', qualified)
+        self.assertIn('test("for $ZodError"', qualified)
+        self.assertIn("as z.core.$ZodError", qualified)
+        self.assertEqual(validate_test_code(qualified, required_symbols=["groupIssues"]), [])
+        ts2440 = validate_test_code(
+            'import { expect, test } from "vitest";\n'
+            'import { z, groupIssues } from "zod/v4";\n'
+            'const groupIssues = () => ({});\n'
+            'test("a", () => { expect(groupIssues()).toBeDefined(); });',
+            required_symbols=["groupIssues"],
+        )
+        self.assertTrue(any("TS2440" in m for m in ts2440))
+
+        base_err = {"packages/zod/src/v4/core/errors.ts": "export function prev() {}\n"}
+        bad_rec = {"packages/zod/src/v4/core/errors.ts": "export function prev() {}\nexport const x = (error: any) => {\n  const out: Record<$ZodIssueCode, number> = {};\n  const issues = Array.isArray(error) ? error : error.issues;\n  const incomplete =\n};\n"}
+        static_errs = validate_edits_static(base_err, bad_rec)
+        self.assertTrue(any("TS2740" in e for e in static_errs))
+        self.assertTrue(any("TS2339" in e for e in static_errs))
+        self.assertTrue(any("TS1109" in e for e in static_errs))
+        dup_fn = {"packages/zod/src/v4/core/errors.ts": "export function prev() {}\nexport function dupFn() {}\nexport const dupFn = 1;\n"}
+        self.assertTrue(any("TS2323" in e for e in validate_edits_static(base_err, dup_fn)))
+        overload_base = {"packages/zod/src/v4/core/errors.ts": "export function ov(a: string): string;\nexport function ov(a: number): number;\nexport function ov(a: any) { return a; }\n"}
+        self.assertEqual(
+            validate_edits_static(
+                overload_base,
+                {"packages/zod/src/v4/core/errors.ts": overload_base["packages/zod/src/v4/core/errors.ts"] + "export function brandNew() { return 1; }\n"},
+            ),
+            [],
+        )
+        self.assertTrue(
+            any(
+                "TS2393" in e
+                for e in validate_edits_static(
+                    overload_base,
+                    {"packages/zod/src/v4/core/errors.ts": overload_base["packages/zod/src/v4/core/errors.ts"] + "export function ov(x: string) { return x; }\n"},
+                )
+            )
+        )
+        bad_null = validate_test_code(
+            'import { expect, test } from "vitest";\n'
+            'import { z, groupIssues } from "zod/v4";\n'
+            'test("a", () => { expect(groupIssues(null)).toEqual({}); expect(z.string().safeParse(null).success).toBe(false); });',
+            required_symbols=["groupIssues"],
+            non_nullable_symbols=["groupIssues"],
+        )
+        self.assertTrue(any("TS2345" in m for m in bad_null))
+
+    def test_apply_edits_and_mutation_generation(self) -> None:
+        base = {"packages/zod/src/v4/core/errors.ts": "export function foo(n: number) {\n  return n >= 10;\n}\n"}
+        edits = [
+            CodeEdit(
+                path="packages/zod/src/v4/core/errors.ts",
+                mode="replace_exact",
+                search="  return n >= 10;",
+                replace="  return n >= 10 && n !== 42;",
+            )
+        ]
+        updated, errs = apply_edits_in_memory(base, edits)
+        self.assertEqual(errs, [])
+        patch = (
+            "--- a/packages/zod/src/v4/core/errors.ts\n"
+            "+++ b/packages/zod/src/v4/core/errors.ts\n"
+            "@@ -1,3 +1,3 @@\n"
+            "-  return n >= 10;\n"
+            "+  return n >= 10 && n !== 42;\n"
+        )
+        mutants = generate_mutants(patch_text=patch, patched_files=updated, max_mutants=3)
+        self.assertGreaterEqual(len(mutants), 2)
+        self.assertTrue(any(">" in m.mutated_content for m in mutants))
+
+        push_src = {
+            "packages/zod/src/v4/core/errors.ts": (
+                "export function groupErr(e: any) {\n"
+                "  const out: any = {};\n"
+                "  for (const issue of e.issues) {\n"
+                "    const p = String(issue.path ?? []);\n"
+                "    if (!out[p]) out[p] = [];\n"
+                "    out[p].push(issue);\n"
+                "  }\n"
+                "  return out;\n"
+                "}\n"
+            )
+        }
+        push_patch = (
+            "--- a/packages/zod/src/v4/core/errors.ts\n"
+            "+++ b/packages/zod/src/v4/core/errors.ts\n"
+            "+    const p = String(issue.path ?? []);\n"
+            "+    if (!out[p]) out[p] = [];\n"
+            "+    out[p].push(issue);\n"
+        )
+        push_mutants = generate_mutants(patch_text=push_patch, patched_files=push_src, max_mutants=4)
+        self.assertGreaterEqual(len(push_mutants), 3)
+        self.assertTrue(any("void 0;" in m.mutated_content for m in push_mutants))
+
+        ext_base = {
+            "packages/zod/src/v4/classic/external.ts": 'export {\n  flattenError,\n} from "../core/index.js";\n',
+            "packages/zod/src/v4/core/errors.ts": "",
+            "packages/zod/src/v4/classic/from-json-schema.ts": "",
+        }
+        wired = _wire_external_reexports(
+            [
+                CodeEdit(path="packages/zod/src/v4/core/errors.ts", mode="append_eof", replace="function summarizeErr() { return 1; }\nexport { summarizeErr };"),
+                CodeEdit(path="packages/zod/src/v4/classic/from-json-schema.ts", mode="append_eof", replace="export function inspectJson() { return 2; }"),
+            ],
+            ext_base,
+            ["summarizeErr", "inspectJson"],
+        )
+        wired_files, wired_errs = apply_edits_in_memory(ext_base, wired)
+        self.assertEqual(wired_errs, [])
+        ext_out = wired_files["packages/zod/src/v4/classic/external.ts"]
+        self.assertIn("summarizeErr,", ext_out)
+        self.assertIn('export { inspectJson } from "./from-json-schema.js";', ext_out)
+
+        vitest_out = 'JSON report written to /tmp/post.json\n' + json.dumps({
+            "numTotalTestSuites": 1,
+            "numTotalTests": 2,
+            "numPassedTests": 1,
+            "testResults": [{
+                "status": "failed",
+                "assertionResults": [
+                    {"fullName": "test a", "status": "passed", "failureMessages": []},
+                    {"fullName": "test b", "status": "failed", "failureMessages": ["AssertionError: expected 'x' to be 'y'"]},
+                ],
+            }],
+        })
+        tot, passed, summary = _parse_vitest_json_report(vitest_out)
+        self.assertEqual((tot, passed), (2, 1))
+        self.assertIn("FAIL test b", summary)
+        self.assertIn("expected 'x' to be 'y'", summary)
+        sample_tests = 'test("ok", () => {\n  expect(1).toBe(1);\n});\ntest("test b", () => {\n  expect("x").toBe("y");\n});\n'
+        blk = _extract_failing_test_block(sample_tests, "FAIL test b:", [])
+        self.assertIn('test("test b"', blk)
+        self.assertNotIn('test("ok"', blk)
+
+
+class TestHarborPackaging(unittest.TestCase):
+    def test_harbor_package_loads_with_harbor_task_model(self) -> None:
+        profile = analyze_repository(REPO_ROOT, DEFAULT_BASE_COMMIT, p2p_sample_size=3)
+        idea = PlannedTaskIdea(
+            task_id="TASK-1",
+            subsystem_key="error_diagnostics",
+            title="Add structured issue path formatter",
+            category="api_extension",
+            difficulty="easy",
+            target_files=["packages/zod/src/v4/core/errors.ts"],
+            public_symbols=["formatIssuePaths"],
+            summary="Formats Zod issues into readable dot-path lines.",
+            behavior_rules=["Formats nested paths", "Handles empty issues"],
+            acceptance_criteria=["AC1 formats root", "AC2 formats nested", "AC3 handles empty"],
+            test_file_path="packages/zod/src/v4/classic/tests/task-1-path-fmt.feature.test.ts",
+        )
+        draft = GeneratedTaskDraft(
+            idea=idea,
+            instruction_md="# Add structured issue path formatter\n",
+            test_file_path=idea.test_file_path,
+            test_code='import { expect, test } from "vitest";\ntest("sample", () => { expect(1).toBe(1); });\n',
+            edits=[CodeEdit(path="packages/zod/src/v4/core/errors.ts", search="x", replace="y")],
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg_dir = write_harbor_task_package(
+                output_dir=Path(tmp),
+                draft=draft,
+                patch_text="--- a/x\n+++ b/x\n",
+                profile=profile,
+                repo_url="https://github.com/colinhacks/zod",
+                base_ref="v4.5.4",
+                index=1,
+            )
+            loaded = Task(pkg_dir)
+            self.assertEqual(loaded.config.metadata["base_commit"], DEFAULT_BASE_COMMIT)
+            self.assertEqual(loaded.config.metadata["harbor_version"], "0.25.x")
+            self.assertEqual(json.loads((pkg_dir / "tests" / "fail_to_pass.json").read_text()), [idea.test_file_path])
+            self.assertEqual(len(json.loads((pkg_dir / "tests" / "pass_to_pass.json").read_text())), 3)
+            self.assertNotIn("\r\n", (pkg_dir / "tests" / "test.sh").read_text())
+            self.assertNotIn("\r\n", (pkg_dir / "solution" / "solve.sh").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()

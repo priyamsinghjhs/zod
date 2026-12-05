@@ -21,3 +21,7 @@ regression case is included in `tests_factory/test_factory.py`.
 The factory unit test transcript is the evidence for that change; generation
 and Harbor results are recorded separately and must be inspected before
 claiming a full submission validation pass.
+
+The unit suite also verifies that Harbor validation uses two concurrent
+workers when requested, keeps report order deterministic, and fails clearly
+when no task packages exist.

@@ -69,8 +69,20 @@ results. Keep those generated deliverables with the submission.
 To re-run Harbor validation for existing packages:
 
 ```powershell
-python -m factory.cli validate-harbor --tasks-dir generated_tasks --evidence validation_evidence
+python -m factory.cli validate-harbor --tasks-dir generated_tasks --evidence validation_evidence --workers 2
 ```
+
+For a five-task run, Harbor validation can be deferred and run two packages at
+a time after generation:
+
+```powershell
+python -m factory.cli generate --repo . --count 5 --skip-harbor
+python -m factory.cli validate-harbor --tasks-dir generated_tasks --evidence validation_evidence --workers 2
+```
+
+The worker count is bounded to avoid overloading Docker. Generation itself
+remains sequential so each planner sees the tasks already accepted and can
+enforce substantive variation.
 
 ## Tests
 
@@ -81,7 +93,8 @@ python -m unittest tests_factory.test_factory
 ```
 
 The tests cover repository/base-commit checks, task generation guards,
-Harbor-package loading, static test validation, and Docker error handling.
+Harbor-package loading, static test validation, Docker error handling, and
+bounded parallel Harbor validation.
 The Harbor `nop`/`oracle` runs are separate integration checks and require
 Docker.
 

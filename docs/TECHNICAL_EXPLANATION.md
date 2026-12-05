@@ -82,6 +82,10 @@ The base commit, task records, validation outcomes, timing, mutation scores,
 and LLM telemetry are written to `validation_evidence/validation_report.json`.
 The generated task manifest is `generated_tasks/tasks.jsonl`. The standalone
 Harbor command re-runs the `nop` and `oracle` checks for existing task folders.
+It supports bounded parallel validation (`--workers 2` by default), because
+task packages are isolated and their `nop`/`oracle` runs write to task-specific
+evidence folders. Task generation remains sequential: each planner receives
+the already accepted ideas so it can reject duplicate or overlapping tasks.
 Unit tests are run with:
 
 ```powershell

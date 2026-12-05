@@ -7,6 +7,7 @@ import json
 import re
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -377,6 +378,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     val = sub.add_parser("validate-harbor", help="Run Harbor nop & oracle checks on existing task folders")
     val.add_argument("--tasks-dir", type=Path, default=Path("generated_tasks"))
     val.add_argument("--evidence", type=Path, default=Path("validation_evidence"))
+    val.add_argument("--workers", type=int, default=2, help="Number of independent task packages to validate concurrently")
     return parser
 
 
@@ -413,17 +415,34 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "validate-harbor":
+        if args.workers < 1:
+            parser.error("--workers must be at least 1")
         tasks_dir = args.tasks_dir.resolve()
         evidence_dir = args.evidence.resolve()
-        results = []
-        for task_dir in sorted(p for p in tasks_dir.iterdir() if p.is_dir() and (p / "task.toml").exists()):
-            print(f"Validating {task_dir.name} with Harbor...")
-            res = validate_task_with_harbor(
-                task_dir=task_dir,
-                evidence_runs_dir=evidence_dir / "harbor_runs",
-            )
-            results.append(res)
-            print(f"  nop={res['nop']['reward']} oracle={res['oracle']['reward']} passed={res['harbor_passed']}")
+        task_dirs = sorted(p for p in tasks_dir.iterdir() if p.is_dir() and (p / "task.toml").exists())
+        if not task_dirs:
+            print(f"Error: no Harbor task packages found in {tasks_dir}", file=sys.stderr)
+            return 2
+
+        results_by_task: dict[Path, dict[str, Any]] = {}
+        with ThreadPoolExecutor(max_workers=args.workers) as executor:
+            future_to_task = {
+                executor.submit(
+                    validate_task_with_harbor,
+                    task_dir=task_dir,
+                    evidence_runs_dir=evidence_dir / "harbor_runs",
+                ): task_dir
+                for task_dir in task_dirs
+            }
+            for future in as_completed(future_to_task):
+                task_dir = future_to_task[future]
+                result = future.result()
+                results_by_task[task_dir] = result
+                print(
+                    f"Validated {task_dir.name}: nop={result['nop']['reward']} "
+                    f"oracle={result['oracle']['reward']} passed={result['harbor_passed']}"
+                )
+        results = [results_by_task[task_dir] for task_dir in task_dirs]
         (evidence_dir / "harbor_validation.json").write_text(
             json.dumps({"results": results}, indent=2) + "\n", encoding="utf-8", newline="\n"
         )

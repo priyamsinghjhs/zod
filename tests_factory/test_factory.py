@@ -5,9 +5,12 @@ from __future__ import annotations
 import io
 import json
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import redirect_stderr
 from pathlib import Path
+from typing import Any
 from unittest.mock import patch
 
 from harbor.models.task.task import Task
@@ -54,6 +57,61 @@ class TestDockerSetup(unittest.TestCase):
 
         self.assertEqual(result, 2)
         self.assertEqual(stderr.getvalue(), "Error: Docker CLI was not found\n")
+
+
+class TestParallelHarborValidation(unittest.TestCase):
+    def test_validate_harbor_runs_concurrently_and_preserves_task_order(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            tasks_dir = root / "tasks"
+            evidence_dir = root / "evidence"
+            evidence_dir.mkdir()
+            for name in ("task-b", "task-a"):
+                task_dir = tasks_dir / name
+                task_dir.mkdir(parents=True)
+                (task_dir / "task.toml").write_text("", encoding="utf-8")
+
+            state = {"running": 0, "peak": 0}
+            lock = threading.Lock()
+
+            def validate(*, task_dir: Path, evidence_runs_dir: Path) -> dict[str, Any]:
+                with lock:
+                    state["running"] += 1
+                    state["peak"] = max(state["peak"], state["running"])
+                time.sleep(0.05)
+                with lock:
+                    state["running"] -= 1
+                return {
+                    "task_folder": task_dir.name,
+                    "harbor_passed": True,
+                    "nop": {"reward": 0.0},
+                    "oracle": {"reward": 1.0},
+                }
+
+            with patch("factory.cli.validate_task_with_harbor", side_effect=validate):
+                result = main([
+                    "validate-harbor",
+                    "--tasks-dir",
+                    str(tasks_dir),
+                    "--evidence",
+                    str(evidence_dir),
+                    "--workers",
+                    "2",
+                ])
+
+            self.assertEqual(result, 0)
+            self.assertEqual(state["peak"], 2)
+            report = json.loads((evidence_dir / "harbor_validation.json").read_text(encoding="utf-8"))
+            self.assertEqual([item["task_folder"] for item in report["results"]], ["task-a", "task-b"])
+
+    def test_validate_harbor_fails_when_no_task_packages_exist(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            stderr = io.StringIO()
+            with redirect_stderr(stderr):
+                result = main(["validate-harbor", "--tasks-dir", tmp, "--evidence", tmp])
+
+        self.assertEqual(result, 2)
+        self.assertIn("no Harbor task packages found", stderr.getvalue())
 
 
 class TestLLMExtraction(unittest.TestCase):

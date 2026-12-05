@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-05T06:38:38Z",
+  "generated_at": "2026-12-05T06:52:59Z",
   "repository": "https://github.com/colinhacks/zod",
   "base_ref": "v4.5.4",
   "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
   "harbor_version": "0.25.x",
-  "elapsed_sec": 683.76,
+  "elapsed_sec": 361.48,
   "llm_telemetry": {
-    "total_calls": 4,
-    "successful_calls": 3,
-    "failed_calls": 1,
-    "total_latency_ms": 634897,
-    "total_prompt_tokens": 5733,
-    "total_completion_tokens": 888,
+    "total_calls": 2,
+    "successful_calls": 0,
+    "failed_calls": 2,
+    "total_latency_ms": 360360,
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
     "models_used": [
       "ollama:gemma4:12b"
     ]
@@ -32,7 +32,7 @@
     {
       "task_id": "TASK-1",
       "stage": "LLM_REQUEST_FAILED",
-      "error": "LLM text call role=qa_author_TASK-1 failed: Server error '500 Internal Server Error' for url 'http://127.0.0.1:11434/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+      "error": "LLM role=planner_error_diagnostics failed after retries: timed out"
     }
   ]
 }

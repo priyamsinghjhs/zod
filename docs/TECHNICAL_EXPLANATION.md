@@ -85,11 +85,21 @@ mutation validation enabled:
 python -m factory.cli generate --repo . --count 5
 ```
 
+For a Gemma 4 12B run, use the lower context window and longer model timeout:
+
+```powershell
+$env:ZOD_FACTORY_NUM_CTX = "4096"
+python -m factory.cli generate --repo . --count 5 --provider ollama --model gemma4:12b --llm-timeout-sec 3600 --out generated_tasks\submission --evidence validation_evidence\submission
+```
+
 The base commit, task records, validation outcomes, timing, mutation scores,
-and LLM telemetry are written to `validation_evidence/validation_report.json`.
+and LLM telemetry are written to
+`validation_evidence/submission/validation_report.json` for this run (or
+`validation_evidence/validation_report.json` for the default command).
 Failed verification records also retain the latest generated test and
 diagnostics so a failed run can be debugged without regenerating the task.
-The generated task manifest is `generated_tasks/tasks.jsonl`. The standalone
+The task manifest for this run is `generated_tasks/submission/tasks.jsonl`
+(or `generated_tasks/tasks.jsonl` for the default command). The standalone
 Harbor command re-runs the `nop` and `oracle` checks for existing task folders.
 It supports bounded parallel validation (`--workers 2` by default), because
 task packages are isolated and their `nop`/`oracle` runs write to task-specific

@@ -25,6 +25,19 @@ def strip_ansi(text: str) -> str:
     return ANSI_RE.sub("", text or "")
 
 
+def _response_error_detail(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except ValueError:
+        return response.text.strip()[:500]
+    if isinstance(body, dict):
+        detail = body.get("error") or body.get("message") or ""
+        if isinstance(detail, dict):
+            detail = detail.get("message") or detail.get("detail") or ""
+        return str(detail).strip()[:500]
+    return str(body).strip()[:500]
+
+
 class LLMError(RuntimeError):
     """Raised when an LLM request or JSON extraction fails."""
 
@@ -439,10 +452,7 @@ class LLMClient:
             try:
                 resp.raise_for_status()
             except httpx.HTTPStatusError:
-                try:
-                    detail = resp.json().get("error", "")
-                except (ValueError, AttributeError):
-                    detail = ""
+                detail = _response_error_detail(resp)
                 if detail:
                     raise LLMRequestError(f"Ollama HTTP {resp.status_code}: {str(detail)[:500]}")
                 raise

@@ -167,6 +167,13 @@ class TestDockerSetup(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(run_factory.call_args.args[0].llm.timeout_sec, 600)
 
+    def test_cli_uses_900_second_timeout_by_default(self) -> None:
+        with patch.dict(os.environ, {}, clear=True), patch("factory.cli.run_factory") as run_factory:
+            result = main(["generate"])
+
+        self.assertEqual(result, 0)
+        self.assertEqual(run_factory.call_args.args[0].llm.timeout_sec, 900)
+
     def test_cli_reports_llm_failure_without_traceback(self) -> None:
         stderr = io.StringIO()
         with patch("factory.cli.run_factory", side_effect=LLMError("rate limit persisted")):
@@ -631,6 +638,52 @@ class TestLLMExtraction(unittest.TestCase):
             )
 
         self.assertIs(captured[0]["think"], False)
+
+    def test_ollama_request_error_includes_json_error_detail(self) -> None:
+        request = httpx.Request("POST", "http://127.0.0.1:11434/api/chat")
+        response = httpx.Response(400, request=request, json={"error": "input exceeds context window"})
+
+        class FakeClient:
+            def __init__(self, timeout: float) -> None:
+                pass
+
+            def __enter__(self) -> "FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                pass
+
+            def post(self, url: str, **kwargs: Any) -> httpx.Response:
+                return response
+
+        with patch("factory.llm.httpx.Client", FakeClient):
+            with self.assertRaisesRegex(LLMRequestError, "Ollama HTTP 400: input exceeds context window"):
+                LLMClient(factory.config.LLMConfig(provider="ollama"))._call_ollama(
+                    system="", user="", temperature=0, max_tokens=16
+                )
+
+    def test_ollama_request_error_includes_plain_text_detail(self) -> None:
+        request = httpx.Request("POST", "http://127.0.0.1:11434/api/chat")
+        response = httpx.Response(400, request=request, text="invalid request payload")
+
+        class FakeClient:
+            def __init__(self, timeout: float) -> None:
+                pass
+
+            def __enter__(self) -> "FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                pass
+
+            def post(self, url: str, **kwargs: Any) -> httpx.Response:
+                return response
+
+        with patch("factory.llm.httpx.Client", FakeClient):
+            with self.assertRaisesRegex(LLMRequestError, "Ollama HTTP 400: invalid request payload"):
+                LLMClient(factory.config.LLMConfig(provider="ollama"))._call_ollama(
+                    system="", user="", temperature=0, max_tokens=16
+                )
 
 
 class TestGitAndRepoAnalysis(unittest.TestCase):

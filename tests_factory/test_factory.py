@@ -12,16 +12,7 @@ import time
 import unittest
 import httpx
 import sys
-import factory.config  # pyright: ignore[reportMissingImports]
-import factory.cli  # pyright: ignore[reportMissingImports]
-import factory.docker_sandbox  # pyright: ignore[reportMissingImports]
-import factory.generator  # pyright: ignore[reportMissingImports]
-import factory.harbor_packager  # pyright: ignore[reportMissingImports]
-import factory.llm  # pyright: ignore[reportMissingImports]
-import factory.mutator  # pyright: ignore[reportMissingImports] 
-import factory.planner  # pyright: ignore[reportMissingImports]
-import factory.repo_analyzer  # pyright: ignore[reportMissingImports]
-import factory.git_utils  # pyright: ignore[reportMissingImports]
+
 
 from contextlib import redirect_stderr
 from pathlib import Path
@@ -36,15 +27,8 @@ if str(REPO_ROOT) not in sys.path:
 from harbor.models.task.task import Task
 
 import factory.config  # pyright: ignore[reportMissingImports]
-from factory.docker_sandbox import (
-    DockerEngineError,
-    DockerUnavailableError,
-    _copy_into_container,
-    _exec_container,
-    _parse_vitest_json_report,
-    ensure_base_image,
-)
-from factory.cli import _subsystem_retry_order, main
+import factory.docker_sandbox  # pyright: ignore[reportMissingImports]
+from factory.cli import _subsystem_retry_order, main  # pyright: ignore[reportMissingImports]
 from factory.generator import (  # pyright: ignore[reportMissingImports]
     CodeEdit,
     GeneratedTaskDraft,
@@ -58,8 +42,8 @@ from factory.generator import (  # pyright: ignore[reportMissingImports]
     validate_edits_static,
     validate_test_code,
 )
-from factory.git_utils import resolve_commit, verify_clean_base
-from factory.harbor_packager import write_harbor_task_package
+from factory.git_utils import resolve_commit, verify_clean_base  # pyright: ignore[reportMissingImports]
+from factory.harbor_packager import write_harbor_task_package  # pyright: ignore[reportMissingImports]
 from factory.llm import (  # pyright: ignore[reportMissingImports]
     LLMClient,
     LLMError,
@@ -68,9 +52,9 @@ from factory.llm import (  # pyright: ignore[reportMissingImports]
     extract_edit_blocks,
     extract_json_object,
 )
-from factory.mutator import generate_mutants
-from factory.planner import PlannedTaskIdea, is_bugfix_proposal, overlaps_upstream
-from factory.repo_analyzer import analyze_repository
+import factory.mutator  # pyright: ignore[reportMissingImports]
+from factory.planner import PlannedTaskIdea, is_bugfix_proposal, overlaps_upstream  # pyright: ignore[reportMissingImports]
+import factory.repo_analyzer  # pyright: ignore[reportMissingImports]
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -88,7 +72,7 @@ class TestDockerSetup(unittest.TestCase):
             patch("factory.docker_sandbox.subprocess.run", side_effect=[transient, success]) as run,
             patch("factory.docker_sandbox.time.sleep"),
         ):
-            _copy_into_container("container-id", {"packages/zod/src/example.ts": "export {};"})
+            factory.docker_sandbox._copy_into_container("container-id", {"packages/zod/src/example.ts": "export {};"})
 
         self.assertEqual(run.call_count, 2)
 
@@ -109,7 +93,7 @@ class TestDockerSetup(unittest.TestCase):
             patch("factory.docker_sandbox.subprocess.run", side_effect=[transient, success]) as run,
             patch("factory.docker_sandbox.time.sleep"),
         ):
-            result = _exec_container("container-id", "pnpm test")
+            result = factory.docker_sandbox._exec_container("container-id", "pnpm test")
 
         self.assertEqual(result.stdout, "ok")
         self.assertEqual(run.call_count, 2)
@@ -125,8 +109,8 @@ class TestDockerSetup(unittest.TestCase):
             patch("factory.docker_sandbox.subprocess.run", return_value=transient) as run,
             patch("factory.docker_sandbox.time.sleep"),
         ):
-            with self.assertRaisesRegex(DockerEngineError, "HTTP 500"):
-                _exec_container("container-id", "pnpm test")
+            with self.assertRaisesRegex(factory.docker_sandbox.DockerEngineError, "HTTP 500"):
+                factory.docker_sandbox._exec_container("container-id", "pnpm test")
 
         self.assertEqual(run.call_count, 3)
 
@@ -134,13 +118,13 @@ class TestDockerSetup(unittest.TestCase):
         resource_error = OSError("paging file too small")
         resource_error.winerror = 1455
         with patch("factory.docker_sandbox.subprocess.run", side_effect=resource_error):
-            with self.assertRaisesRegex(DockerEngineError, "WinError 1455.*page file"):
-                _exec_container("container-id", "pnpm test")
+            with self.assertRaisesRegex(factory.docker_sandbox.DockerEngineError, "WinError 1455.*page file"):
+                factory.docker_sandbox._exec_container("container-id", "pnpm test")
 
     def test_missing_docker_cli_has_actionable_error(self) -> None:
         with patch("factory.docker_sandbox.subprocess.run", side_effect=FileNotFoundError("docker")):
-            with self.assertRaisesRegex(DockerUnavailableError, "Install Docker Desktop"):
-                ensure_base_image(
+            with self.assertRaisesRegex(factory.docker_sandbox.DockerUnavailableError, "Install Docker Desktop"):
+                factory.docker_sandbox.ensure_base_image(
                     docker_image="zod-harbor-base:v4.5.4",
                     repo_url="https://github.com/colinhacks/zod",
                     base_commit=factory.config.DEFAULT_BASE_COMMIT,
@@ -148,7 +132,7 @@ class TestDockerSetup(unittest.TestCase):
 
     def test_cli_reports_missing_docker_without_traceback(self) -> None:
         stderr = io.StringIO()
-        with patch("factory.cli.run_factory", side_effect=DockerUnavailableError("Docker CLI was not found")):
+        with patch("factory.cli.run_factory", side_effect=factory.docker_sandbox.DockerUnavailableError("Docker CLI was not found")):
             with redirect_stderr(stderr):
                 result = main(["generate", "--skip-harbor"])
 
@@ -158,7 +142,7 @@ class TestDockerSetup(unittest.TestCase):
     def test_cli_reports_docker_engine_failure_without_traceback(self) -> None:
         stderr = io.StringIO()
         message = "Windows could not start Docker (WinError 1455)"
-        with patch("factory.cli.run_factory", side_effect=DockerEngineError(message)):
+        with patch("factory.cli.run_factory", side_effect=factory.docker_sandbox.DockerEngineError(message)):
             with redirect_stderr(stderr):
                 result = main(["generate", "--skip-harbor"])
 
@@ -645,7 +629,7 @@ class TestGitAndRepoAnalysis(unittest.TestCase):
         verify_clean_base(REPO_ROOT, sha, strict_clean=False)
 
     def test_analyzes_five_subsystems_and_valid_p2p(self) -> None:
-        profile = analyze_repository(REPO_ROOT, factory.config.DEFAULT_BASE_COMMIT, p2p_sample_size=10)
+        profile = factory.repo_analyzer.analyze_repository(REPO_ROOT, factory.config.DEFAULT_BASE_COMMIT, p2p_sample_size=10)
         self.assertEqual(profile.kind, "zod-vitest")
         self.assertEqual(len(profile.subsystems), 5)
         self.assertEqual(len(profile.pass_to_pass_tests), 10)
@@ -808,7 +792,7 @@ class TestGeneratorAndMutator(unittest.TestCase):
             "-  return n >= 10;\n"
             "+  return n >= 10 && n !== 42;\n"
         )
-        mutants = generate_mutants(patch_text=patch, patched_files=updated, max_mutants=3)
+        mutants = factory.mutator.generate_mutants(patch_text=patch, patched_files=updated, max_mutants=3)
         self.assertGreaterEqual(len(mutants), 2)
         self.assertTrue(any(">" in m.mutated_content for m in mutants))
 
@@ -832,7 +816,7 @@ class TestGeneratorAndMutator(unittest.TestCase):
             "+    if (!out[p]) out[p] = [];\n"
             "+    out[p].push(issue);\n"
         )
-        push_mutants = generate_mutants(patch_text=push_patch, patched_files=push_src, max_mutants=4)
+        push_mutants = factory.mutator.generate_mutants(patch_text=push_patch, patched_files=push_src, max_mutants=4)
         self.assertGreaterEqual(len(push_mutants), 3)
         self.assertTrue(any("void 0;" in m.mutated_content for m in push_mutants))
 
@@ -867,7 +851,7 @@ class TestGeneratorAndMutator(unittest.TestCase):
                 ],
             }],
         })
-        tot, passed, summary = _parse_vitest_json_report(vitest_out)
+        tot, passed, summary = factory.docker_sandbox._parse_vitest_json_report(vitest_out)
         self.assertEqual((tot, passed), (2, 1))
         self.assertIn("FAIL test b", summary)
         self.assertIn("expected 'x' to be 'y'", summary)
@@ -879,7 +863,7 @@ class TestGeneratorAndMutator(unittest.TestCase):
 
 class TestHarborPackaging(unittest.TestCase):
     def test_harbor_package_loads_with_harbor_task_model(self) -> None:
-        profile = analyze_repository(REPO_ROOT, factory.config.DEFAULT_BASE_COMMIT, p2p_sample_size=3)
+        profile = factory.repo_analyzer.analyze_repository(REPO_ROOT, factory.config.DEFAULT_BASE_COMMIT, p2p_sample_size=3)
         idea = PlannedTaskIdea(
             task_id="TASK-1",
             subsystem_key="error_diagnostics",

@@ -34,7 +34,7 @@ from factory.docker_sandbox import (
     ensure_base_image,
 )
 from factory.cli import _subsystem_retry_order, main
-from factory.generator import (
+from factory.generator import (  # pyright: ignore[reportMissingImports]
     CodeEdit,
     GeneratedTaskDraft,
     _extract_failing_test_block,

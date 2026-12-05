@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\ollama\\task-01-add-alphanumeric-string-validation-check"
+    },
+    "trial_name": "task-01-add-alphanumeric-string__48sCJuV",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\ollama\\harbor_runs\\task-01-add-alphanumeric-string-validation-check\\nop\\2026-12-05__14-13-47",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "b14e8462-b2f3-4b82-a771-9417d84b4c16"
+}

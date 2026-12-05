@@ -1,17 +1,17 @@
 {
-  "generated_at": "2026-12-05T07:04:42Z",
+  "generated_at": "2026-12-05T07:07:18Z",
   "repository": "https://github.com/colinhacks/zod",
   "base_ref": "v4.5.4",
   "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
   "harbor_version": "0.25.x",
-  "elapsed_sec": 1218.51,
+  "elapsed_sec": 1374.38,
   "llm_telemetry": {
-    "total_calls": 7,
-    "successful_calls": 7,
-    "failed_calls": 0,
-    "total_latency_ms": 929861,
-    "total_prompt_tokens": 16537,
-    "total_completion_tokens": 2762,
+    "total_calls": 9,
+    "successful_calls": 8,
+    "failed_calls": 1,
+    "total_latency_ms": 1085238,
+    "total_prompt_tokens": 19856,
+    "total_completion_tokens": 3215,
     "models_used": [
       "ollama:gemma4:12b"
     ]
@@ -19,7 +19,7 @@
   "suite_summary": {
     "tasks_requested": 5,
     "tasks_generated": 1,
-    "tasks_failed": 0,
+    "tasks_failed": 1,
     "sandbox_verified": 1,
     "harbor_validated": 0,
     "total_mutants": 0,
@@ -74,5 +74,11 @@
       "harbor": null
     }
   ],
-  "task_failures": []
+  "task_failures": [
+    {
+      "task_id": "TASK-2",
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM text call role=ref_swe_TASK-2 failed: Client error '400 Bad Request' for url 'http://127.0.0.1:11434/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+    }
+  ]
 }

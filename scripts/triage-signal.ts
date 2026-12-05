@@ -673,7 +673,8 @@ async function main() {
   const all = [...issues, ...prs]
     .map((i) => {
       const s = score(i, now);
-      s.prior = prior.get(`${i.kind}:${i.number}`);
+      const previous = prior.get(`${i.kind}:${i.number}`);
+      if (previous) s.prior = previous;
       return s;
     })
     // Ties are common once the security bonus flattens quiet reports; break by recency.

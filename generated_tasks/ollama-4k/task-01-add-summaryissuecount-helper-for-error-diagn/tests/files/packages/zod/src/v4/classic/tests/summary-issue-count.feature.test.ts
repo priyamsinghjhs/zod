@@ -1,4 +1,5 @@
-import { z, summaryIssueCount } from "../../../index.js";
+import { expect, test } from "vitest";
+import { z, summaryIssueCount } from "zod/v4";
 
 test("AC-1: summaryIssueCount with ZodError containing multiple issues", () => {
   const schema = z.object({
@@ -79,9 +80,6 @@ test("Edge Case: ZodError with no issues", () => {
   
   if (!res.success) throw new Error("Expected success");
   
-  // We need a ZodError object with an empty issues array
-  // Since we can't easily trigger a ZodError with 0 issues via safeParse 
-  // (it returns success), we simulate the structure of a ZodError with empty issues
   const emptyError = new z.ZodError([]);
   const count = summaryIssueCount(emptyError);
   expect(count).toBe(0);

@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 import * as zcore from "zod/v4/core";
-import { isValidBase64URL, isValidJWT, parseValidURL } from "zod/v4/core";
+import { isValidBase64URL, isValidJWT } from "zod/v4/core";
 import { metabench } from "./metabench.js";
 
 const DATA = Array.from({ length: 1000 }, () => "SGVsbG8gV29ybGQ");
@@ -69,9 +69,6 @@ await metabench("compiled string-format helpers", {
   },
   "jwt zod.safeParse"() {
     for (const d of JWT_DATA) jwt.safeParse(d);
-  },
-  "url direct helper"() {
-    for (const d of URL_DATA) parseValidURL(d, url._zod.def as any);
   },
   "url compileFn"() {
     for (const d of URL_DATA) fastUrl(d);

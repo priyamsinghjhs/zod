@@ -14,7 +14,7 @@ const CLASSIC = path.resolve(here, "../../../index.ts");
 async function bundle(entrypoint: string, source: string): Promise<string> {
   const result = await build({
     stdin: {
-      contents: source.replace("%ENTRY%", entrypoint),
+      contents: source.replace('"%ENTRY%"', JSON.stringify(entrypoint)),
       loader: "ts",
       resolveDir: here,
     },

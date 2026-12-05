@@ -1,4 +1,4 @@
-import * as z4 from "zod";
+import * as zod4 from "zod";
 import * as z3 from "zod3";
 import * as z4lib from "zod4";
 import { metabench } from "./metabench.js";
@@ -66,20 +66,20 @@ const bench = metabench("z.object() schema initialization (1000 schemas)", {
   zod4() {
     const schemas = [];
     for (let i = 0; i < 1000; i++) {
-      const z4Schema = z4.strictObject({
-        number: z4.number(),
-        negNumber: z4.number(),
-        maxNumber: z4.number(),
-        string: z4.string(),
-        longString: z4.string(),
-        boolean: z4.boolean(),
-        deeplyNested: z4.strictObject({
-          foo: z4.string(),
-          num: z4.number(),
-          bool: z4.boolean(),
+      const zod4Schema = zod4.strictObject({
+        number: zod4.number(),
+        negNumber: zod4.number(),
+        maxNumber: zod4.number(),
+        string: zod4.string(),
+        longString: zod4.string(),
+        boolean: zod4.boolean(),
+        deeplyNested: zod4.strictObject({
+          foo: zod4.string(),
+          num: zod4.number(),
+          bool: zod4.boolean(),
         }),
       });
-      schemas.push(z4Schema);
+      schemas.push(zod4Schema);
     }
     // Use the last schema to avoid dead code elimination
     schemas[999].parse(DATA[0]);

@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-05T06:38:38Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "elapsed_sec": 683.76,
+  "llm_telemetry": {
+    "total_calls": 4,
+    "successful_calls": 3,
+    "failed_calls": 1,
+    "total_latency_ms": 634897,
+    "total_prompt_tokens": 5733,
+    "total_completion_tokens": 888,
+    "models_used": [
+      "ollama:gemma4:12b"
+    ]
+  },
+  "suite_summary": {
+    "tasks_requested": 5,
+    "tasks_generated": 0,
+    "tasks_failed": 1,
+    "sandbox_verified": 0,
+    "harbor_validated": 0,
+    "total_mutants": 0,
+    "killed_mutants": 0,
+    "categories": [],
+    "difficulties": []
+  },
+  "tasks": [],
+  "task_failures": [
+    {
+      "task_id": "TASK-1",
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM text call role=qa_author_TASK-1 failed: Server error '500 Internal Server Error' for url 'http://127.0.0.1:11434/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/500"
+    }
+  ]
+}

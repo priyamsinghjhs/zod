@@ -11,11 +11,16 @@ import threading
 import time
 import unittest
 import httpx
+import sys
 from contextlib import redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import patch
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
 
 from harbor.models.task.task import Task
 
@@ -44,7 +49,7 @@ from factory.generator import (
 )
 from factory.git_utils import resolve_commit, verify_clean_base
 from factory.harbor_packager import write_harbor_task_package
-from factory.llm import (
+from factory.llm import (  # pyright: ignore[reportMissingImports]
     LLMClient,
     LLMError,
     LLMRequestError,

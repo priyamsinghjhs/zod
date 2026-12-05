@@ -11,7 +11,11 @@ from typing import Any
 
 import httpx
 
-from factory.config import LLMConfig
+try:
+    from .config import LLMConfig
+except ImportError:
+    # Support running this module as a standalone script (e.g., for local testing or CLI usage) where config is a sibling module.
+    from config import LLMConfig
 
 THINK_BLOCK_RE = re.compile(r"<think(?:ing)?>[\s\S]*?</think(?:ing)?>", re.IGNORECASE)
 ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
@@ -463,11 +467,13 @@ class LLMClient:
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         headers = {"Authorization": f"Bearer {api_key}"}
+        data: dict[str, Any] = {}
         with httpx.Client(timeout=self.config.timeout_sec) as client:
             for attempt in range(4):
                 try:
                     resp = client.post(url, json=payload, headers=headers)
                     resp.raise_for_status()
+                    data = resp.json()
                     break
                 except httpx.HTTPStatusError as exc:
                     status = exc.response.status_code

@@ -11,20 +11,20 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
-from factory.config import (
+from .config import (
     DEFAULT_BASE_COMMIT,
     DEFAULT_BASE_REF,
     DEFAULT_DOCKER_IMAGE,
     FactoryConfig,
     LLMConfig,
 )
-from factory.docker_sandbox import (
+from .docker_sandbox import (
     DockerUnavailableError,
     ensure_base_image,
     verify_and_mutate_in_docker,
     verify_source_patch_in_docker,
 )
-from factory.generator import (
+from .generator import (
     GeneratedTaskDraft,
     apply_edits_in_memory,
     generate_spec_and_source,
@@ -33,12 +33,12 @@ from factory.generator import (
     repair_source_edits,
     repair_task_draft,
 )
-from factory.git_utils import resolve_commit, verify_clean_base
-from factory.harbor_packager import write_harbor_task_package
-from factory.harbor_runner import validate_task_with_harbor
+from .git_utils import resolve_commit, verify_clean_base
+from .harbor_packager import write_harbor_task_package
+from .harbor_runner import validate_task_with_harbor
 from .llm import LLMClient, LLMError, LLMTelemetry
-from factory.planner import PlannedTaskIdea, plan_single_task
-from factory.repo_analyzer import analyze_repository
+from .planner import PlannedTaskIdea, plan_single_task
+from .repo_analyzer import analyze_repository
 
 
 def _subsystem_retry_order(subsystems: list[Any], preferred_index: int) -> list[Any]:

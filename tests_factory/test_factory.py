@@ -12,6 +12,17 @@ import time
 import unittest
 import httpx
 import sys
+import factory.config  # pyright: ignore[reportMissingImports]
+import factory.cli  # pyright: ignore[reportMissingImports]
+import factory.docker_sandbox  # pyright: ignore[reportMissingImports]
+import factory.generator  # pyright: ignore[reportMissingImports]
+import factory.harbor_packager  # pyright: ignore[reportMissingImports]
+import factory.llm  # pyright: ignore[reportMissingImports]
+import factory.mutator  # pyright: ignore[reportMissingImports] 
+import factory.planner  # pyright: ignore[reportMissingImports]
+import factory.repo_analyzer  # pyright: ignore[reportMissingImports]
+import factory.git_utils  # pyright: ignore[reportMissingImports]
+
 from contextlib import redirect_stderr
 from pathlib import Path
 from types import SimpleNamespace
@@ -24,7 +35,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from harbor.models.task.task import Task
 
-from factory.config import DEFAULT_BASE_COMMIT, LLMConfig
+import factory.config  # pyright: ignore[reportMissingImports]
 from factory.docker_sandbox import (
     DockerEngineError,
     DockerUnavailableError,
@@ -132,7 +143,7 @@ class TestDockerSetup(unittest.TestCase):
                 ensure_base_image(
                     docker_image="zod-harbor-base:v4.5.4",
                     repo_url="https://github.com/colinhacks/zod",
-                    base_commit=DEFAULT_BASE_COMMIT,
+                    base_commit=factory.config.DEFAULT_BASE_COMMIT,
                 )
 
     def test_cli_reports_missing_docker_without_traceback(self) -> None:
@@ -443,20 +454,20 @@ class TestParallelHarborValidation(unittest.TestCase):
 class TestLLMExtraction(unittest.TestCase):
     def test_llm_timeout_can_be_configured_with_environment_variable(self) -> None:
         with patch.dict(os.environ, {"ZOD_FACTORY_TIMEOUT_SEC": "600"}):
-            self.assertEqual(LLMConfig().timeout_sec, 600)
+            self.assertEqual(factory.config.LLMConfig().timeout_sec, 600)
 
     def test_text_timeout_error_suggests_increasing_timeout(self) -> None:
-        client = LLMClient(LLMConfig(provider="ollama", model="gemma4:12b", timeout_sec=600))
+        client = LLMClient(factory.config.LLMConfig(provider="ollama", model="gemma4:12b", timeout_sec=600))
         with patch.object(client, "_dispatch", side_effect=httpx.ReadTimeout("timed out")):
             with self.assertRaisesRegex(LLMError, "timed out after 600s.*--llm-timeout-sec"):
                 client.complete_text(role="repair_qa_ts_TASK-1", system="", user="")
 
     def test_ollama_context_size_can_be_configured_for_low_memory_hosts(self) -> None:
         with patch.dict(os.environ, {"ZOD_FACTORY_NUM_CTX": "4096"}):
-            self.assertEqual(LLMConfig(provider="ollama", model="gemma4:12b").num_ctx, 4096)
+            self.assertEqual(factory.config.LLMConfig(provider="ollama", model="gemma4:12b").num_ctx, 4096)
 
     def test_json_request_does_not_retry_permanent_api_errors(self) -> None:
-        client = LLMClient(LLMConfig(provider="openai", model="gpt-test"))
+        client = LLMClient(factory.config.LLMConfig(provider="openai", model="gpt-test"))
         with patch.object(client, "_dispatch", side_effect=LLMRequestError("missing key")) as dispatch:
             with self.assertRaisesRegex(LLMError, "missing key") as raised:
                 client.complete_json(role="planner", system="", user="{}")
@@ -513,7 +524,7 @@ class TestLLMExtraction(unittest.TestCase):
 
         with patch("factory.llm.httpx.Client", FakeClient), patch("factory.llm.time.sleep"):
             content, prompt_tokens, completion_tokens = LLMClient(
-                LLMConfig(provider="openai", model="gpt-test")
+                factory.config.LLMConfig(provider="openai", model="gpt-test")
             )._call_openai_compat(
                 base_url="https://api.openai.com/v1",
                 api_key="test-key",
@@ -551,7 +562,7 @@ class TestLLMExtraction(unittest.TestCase):
 
         with patch("factory.llm.httpx.Client", FakeClient):
             with self.assertRaisesRegex(LLMError, "quota/billing limit reached") as raised:
-                LLMClient(LLMConfig(provider="openai", model="gpt-test"))._call_openai_compat(
+                LLMClient(factory.config.LLMConfig(provider="openai", model="gpt-test"))._call_openai_compat(
                     base_url="https://api.openai.com/v1",
                     api_key="test-key",
                     system="Return JSON.",
@@ -617,7 +628,7 @@ class TestLLMExtraction(unittest.TestCase):
                 return FakeResponse()
 
         with patch("factory.llm.httpx.Client", FakeClient):
-            LLMClient(LLMConfig(provider="ollama", model="gemma4:12b"))._call_ollama(
+            LLMClient(factory.config.LLMConfig(provider="ollama", model="gemma4:12b"))._call_ollama(
                 system="Return JSON.",
                 user="Ready?",
                 temperature=0,
@@ -630,11 +641,11 @@ class TestLLMExtraction(unittest.TestCase):
 class TestGitAndRepoAnalysis(unittest.TestCase):
     def test_resolves_v454_and_verifies_clean_upstream(self) -> None:
         sha = resolve_commit(REPO_ROOT, "v4.5.4")
-        self.assertEqual(sha, DEFAULT_BASE_COMMIT)
+        self.assertEqual(sha, factory.config.DEFAULT_BASE_COMMIT)
         verify_clean_base(REPO_ROOT, sha, strict_clean=False)
 
     def test_analyzes_five_subsystems_and_valid_p2p(self) -> None:
-        profile = analyze_repository(REPO_ROOT, DEFAULT_BASE_COMMIT, p2p_sample_size=10)
+        profile = analyze_repository(REPO_ROOT, factory.config.DEFAULT_BASE_COMMIT, p2p_sample_size=10)
         self.assertEqual(profile.kind, "zod-vitest")
         self.assertEqual(len(profile.subsystems), 5)
         self.assertEqual(len(profile.pass_to_pass_tests), 10)
@@ -868,7 +879,7 @@ class TestGeneratorAndMutator(unittest.TestCase):
 
 class TestHarborPackaging(unittest.TestCase):
     def test_harbor_package_loads_with_harbor_task_model(self) -> None:
-        profile = analyze_repository(REPO_ROOT, DEFAULT_BASE_COMMIT, p2p_sample_size=3)
+        profile = analyze_repository(REPO_ROOT, factory.config.DEFAULT_BASE_COMMIT, p2p_sample_size=3)
         idea = PlannedTaskIdea(
             task_id="TASK-1",
             subsystem_key="error_diagnostics",
@@ -900,7 +911,7 @@ class TestHarborPackaging(unittest.TestCase):
                 index=1,
             )
             loaded = Task(pkg_dir)
-            self.assertEqual(loaded.config.metadata["base_commit"], DEFAULT_BASE_COMMIT)
+            self.assertEqual(loaded.config.metadata["base_commit"], factory.config.DEFAULT_BASE_COMMIT)
             self.assertEqual(loaded.config.metadata["harbor_version"], "0.25.x")
             self.assertEqual(json.loads((pkg_dir / "tests" / "fail_to_pass.json").read_text()), [idea.test_file_path])
             self.assertEqual(len(json.loads((pkg_dir / "tests" / "pass_to_pass.json").read_text())), 3)

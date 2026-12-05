@@ -21,8 +21,10 @@ from harbor.models.task.task import Task
 
 from factory.config import DEFAULT_BASE_COMMIT, LLMConfig
 from factory.docker_sandbox import (
+    DockerEngineError,
     DockerUnavailableError,
     _copy_into_container,
+    _exec_container,
     _parse_vitest_json_report,
     ensure_base_image,
 )
@@ -73,6 +75,44 @@ class TestDockerSetup(unittest.TestCase):
             _copy_into_container("container-id", {"packages/zod/src/example.ts": "export {};"})
 
         self.assertEqual(run.call_count, 2)
+
+    def test_exec_retries_transient_docker_api_500(self) -> None:
+        transient = subprocess.CompletedProcess(
+            args=["docker"],
+            returncode=1,
+            stdout="",
+            stderr="request returned 500 Internal Server Error",
+        )
+        success = subprocess.CompletedProcess(
+            args=["docker"],
+            returncode=0,
+            stdout="ok",
+            stderr="",
+        )
+        with (
+            patch("factory.docker_sandbox.subprocess.run", side_effect=[transient, success]) as run,
+            patch("factory.docker_sandbox.time.sleep"),
+        ):
+            result = _exec_container("container-id", "pnpm test")
+
+        self.assertEqual(result.stdout, "ok")
+        self.assertEqual(run.call_count, 2)
+
+    def test_exec_raises_environment_error_when_docker_500_persists(self) -> None:
+        transient = subprocess.CompletedProcess(
+            args=["docker"],
+            returncode=1,
+            stdout="",
+            stderr="request returned 500 Internal Server Error",
+        )
+        with (
+            patch("factory.docker_sandbox.subprocess.run", return_value=transient) as run,
+            patch("factory.docker_sandbox.time.sleep"),
+        ):
+            with self.assertRaisesRegex(DockerEngineError, "HTTP 500"):
+                _exec_container("container-id", "pnpm test")
+
+        self.assertEqual(run.call_count, 3)
 
     def test_missing_docker_cli_has_actionable_error(self) -> None:
         with patch("factory.docker_sandbox.subprocess.run", side_effect=FileNotFoundError("docker")):

@@ -21,6 +21,10 @@ class DockerUnavailableError(RuntimeError):
     """Raised when the Docker CLI needed for sandbox verification cannot be started."""
 
 
+class DockerEngineError(RuntimeError):
+    """Raised when Docker Engine keeps failing sandbox commands."""
+
+
 @dataclass
 class MutantResult:
     name: str
@@ -120,14 +124,25 @@ def _copy_into_container(cid: str, files: dict[str, str]) -> None:
 
 
 def _exec_container(cid: str, cmd: str, *, timeout: int = 300) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        ["docker", "exec", cid, "sh", "-c", cmd],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=timeout,
-    )
+    for attempt in range(3):
+        proc = subprocess.run(
+            ["docker", "exec", cid, "sh", "-c", cmd],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=timeout,
+        )
+        output = f"{proc.stderr}\n{proc.stdout}"
+        if proc.returncode == 0 or "request returned 500 Internal Server Error" not in output:
+            return proc
+        if attempt == 2:
+            raise DockerEngineError(
+                f"Docker Engine returned HTTP 500 on all attempts to execute a sandbox command: "
+                f"{output.strip()[-1200:]}"
+            )
+        time.sleep(0.5 * (attempt + 1))
+    raise AssertionError("unreachable")
 
 
 def _format_build_failure(stdout: str, stderr: str) -> str:

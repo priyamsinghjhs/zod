@@ -137,7 +137,9 @@ const effectSchema = Schema.Struct({
   deeplyNested: Schema.Struct({ foo: Schema.String, num: Schema.Number, bool: Schema.Boolean }),
 });
 const effectParse = Schema.decodeUnknownSync(effectSchema, { onExcessProperty: undefined });
-const effectAssert: (input: unknown) => asserts input is typeof effectSchema.Type = Schema.asserts(effectSchema, { onExcessProperty: "ignore" });
+const effectAssert: (input: unknown) => asserts input is typeof effectSchema.Type = Schema.asserts(effectSchema, {
+  onExcessProperty: "ignore",
+});
 add("effect", "parseSafe", (d) => effectParse(d));
 add("effect", "assertLoose", (d) => {
   effectAssert(d);

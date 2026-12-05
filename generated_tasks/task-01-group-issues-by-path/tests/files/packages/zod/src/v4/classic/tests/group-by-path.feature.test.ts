@@ -14,12 +14,14 @@ test("Single issue with a simple path", () => {
 
 // Test case 2: Multiple issues with nested paths
 test("Multiple issues with nested paths", () => {
-  const res = z.object({
-    user: z.object({
-      name: z.string(),
-      age: z.number(),
-    }),
-  }).safeParse({ user: { name: 123, age: "x" } });
+  const res = z
+    .object({
+      user: z.object({
+        name: z.string(),
+        age: z.number(),
+      }),
+    })
+    .safeParse({ user: { name: 123, age: "x" } });
   if (!res.success) {
     const issues = res.error.issues;
     expect(groupByPath(issues)).toEqual({
@@ -31,12 +33,14 @@ test("Multiple issues with nested paths", () => {
 
 // Test case 3: Case-sensitive paths
 test("Case-sensitive paths", () => {
-  const res = z.object({
-    User: z.object({
-      name: z.string(),
-      age: z.number(),
-    }),
-  }).safeParse({ User: { name: 123, age: "x" } });
+  const res = z
+    .object({
+      User: z.object({
+        name: z.string(),
+        age: z.number(),
+      }),
+    })
+    .safeParse({ User: { name: 123, age: "x" } });
   if (!res.success) {
     const issues = res.error.issues;
     expect(groupByPath(issues)).toEqual({
@@ -57,13 +61,15 @@ test("Empty input array", () => {
 
 // Test case 5: Multiple issues with different paths
 test("Multiple issues with different paths", () => {
-  const res = z.object({
-    user: z.object({
-      name: z.string(),
-      age: z.number(),
-    }),
-    items: z.array(z.object({ t: z.union([z.string(), z.boolean()]) })),
-  }).safeParse({ user: { name: 123, age: "x" }, items: [{ t: 123 }] });
+  const res = z
+    .object({
+      user: z.object({
+        name: z.string(),
+        age: z.number(),
+      }),
+      items: z.array(z.object({ t: z.union([z.string(), z.boolean()]) })),
+    })
+    .safeParse({ user: { name: 123, age: "x" }, items: [{ t: 123 }] });
   if (!res.success) {
     const issues = res.error.issues;
     expect(groupByPath(issues)).toEqual({

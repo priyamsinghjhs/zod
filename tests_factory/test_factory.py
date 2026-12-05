@@ -247,6 +247,15 @@ class TestParallelHarborValidation(unittest.TestCase):
             tasks_dir = root / "tasks"
             evidence_dir = root / "evidence"
             evidence_dir.mkdir()
+            (evidence_dir / "validation_report.json").write_text(
+                json.dumps(
+                    {
+                        "tasks": [{"folder": "task-a"}, {"folder": "task-b"}],
+                        "suite_summary": {"harbor_validated": 0},
+                    }
+                ),
+                encoding="utf-8",
+            )
             for name in ("task-b", "task-a"):
                 task_dir = tasks_dir / name
                 task_dir.mkdir(parents=True)
@@ -284,6 +293,9 @@ class TestParallelHarborValidation(unittest.TestCase):
             self.assertEqual(state["peak"], 2)
             report = json.loads((evidence_dir / "harbor_validation.json").read_text(encoding="utf-8"))
             self.assertEqual([item["task_folder"] for item in report["results"]], ["task-a", "task-b"])
+            validation_report = json.loads((evidence_dir / "validation_report.json").read_text(encoding="utf-8"))
+            self.assertTrue(all(task["harbor"]["harbor_passed"] for task in validation_report["tasks"]))
+            self.assertEqual(validation_report["suite_summary"]["harbor_validated"], 2)
 
     def test_validate_harbor_fails_when_no_task_packages_exist(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

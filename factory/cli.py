@@ -520,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         rep_path = evidence_dir / "validation_report.json"
         if rep_path.exists():
             rep_data = json.loads(rep_path.read_text(encoding="utf-8"))
-            by_folder = {r["task"]: r for r in results}
+            by_folder = {r["task_folder"]: r for r in results}
             for t_rec in rep_data.get("tasks") or []:
                 if t_rec.get("folder") in by_folder:
                     t_rec["harbor"] = by_folder[t_rec["folder"]]

@@ -1,0 +1,18 @@
+{
+    "job_name": "2026-12-05__13-23-56",
+    "jobs_dir": "C:\\Users\\91895\\zod\\validation_evidence\\ollama-4k\\harbor_runs\\task-01-add-summaryissuecount-helper-for-error-diagn\\nop",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "C:\\Users\\91895\\zod\\generated_tasks\\ollama-4k\\task-01-add-summaryissuecount-helper-for-error-diagn"
+        }
+    ]
+}

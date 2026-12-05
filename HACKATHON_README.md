@@ -23,6 +23,10 @@ For cloud providers, supply credentials in environment variables; never commit
 API keys. The supported provider names are `openai`, `openai-compatible`,
 `gemini`, and `anthropic`.
 
+OpenAI-compatible requests retry HTTP 429 and retryable 5xx responses with
+bounded exponential backoff. A 429 may still stop the run after retries if
+the account is out of quota or the requested model is unavailable.
+
 ## Install
 
 From the root of this checkout, in PowerShell:
@@ -50,6 +54,14 @@ overridden explicitly, for example:
 
 ```powershell
 python -m factory.cli generate --repo . --count 5 --provider ollama --model qwen2.5-coder:3b
+```
+
+Gemma 4 models are also supported through Ollama. Requests disable Gemma's
+optional reasoning mode to avoid unnecessary latency:
+
+```powershell
+python -m factory.cli generate --repo . --count 5 --provider ollama --model gemma4:12b --skip-harbor --out generated_tasks\gemma4 --evidence validation_evidence\gemma4
+python -m factory.cli validate-harbor --tasks-dir generated_tasks\gemma4 --evidence validation_evidence\gemma4 --workers 2
 ```
 
 The factory verifies the base commit, analyzes the repository, builds/reuses a

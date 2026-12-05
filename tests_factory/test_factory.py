@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import io
 import json
+import subprocess
 import tempfile
 import threading
 import time
 import unittest
+import httpx
 from contextlib import redirect_stderr
 from pathlib import Path
 from typing import Any
@@ -15,8 +17,13 @@ from unittest.mock import patch
 
 from harbor.models.task.task import Task
 
-from factory.config import DEFAULT_BASE_COMMIT
-from factory.docker_sandbox import DockerUnavailableError, _parse_vitest_json_report, ensure_base_image
+from factory.config import DEFAULT_BASE_COMMIT, LLMConfig
+from factory.docker_sandbox import (
+    DockerUnavailableError,
+    _copy_into_container,
+    _parse_vitest_json_report,
+    ensure_base_image,
+)
 from factory.cli import main
 from factory.generator import (
     CodeEdit,
@@ -31,7 +38,7 @@ from factory.generator import (
 )
 from factory.git_utils import resolve_commit, verify_clean_base
 from factory.harbor_packager import write_harbor_task_package
-from factory.llm import LLMError, extract_code_block, extract_edit_blocks, extract_json_object
+from factory.llm import LLMClient, LLMError, extract_code_block, extract_edit_blocks, extract_json_object
 from factory.mutator import generate_mutants
 from factory.planner import PlannedTaskIdea, is_bugfix_proposal, overlaps_upstream
 from factory.repo_analyzer import analyze_repository
@@ -40,6 +47,22 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestDockerSetup(unittest.TestCase):
+    def test_copy_retries_transient_docker_api_500(self) -> None:
+        transient = subprocess.CompletedProcess(
+            args=["docker"],
+            returncode=1,
+            stdout=b"",
+            stderr=b"request returned 500 Internal Server Error",
+        )
+        success = subprocess.CompletedProcess(args=["docker"], returncode=0, stdout=b"", stderr=b"")
+        with (
+            patch("factory.docker_sandbox.subprocess.run", side_effect=[transient, success]) as run,
+            patch("factory.docker_sandbox.time.sleep"),
+        ):
+            _copy_into_container("container-id", {"packages/zod/src/example.ts": "export {};"})
+
+        self.assertEqual(run.call_count, 2)
+
     def test_missing_docker_cli_has_actionable_error(self) -> None:
         with patch("factory.docker_sandbox.subprocess.run", side_effect=FileNotFoundError("docker")):
             with self.assertRaisesRegex(DockerUnavailableError, "Install Docker Desktop"):
@@ -115,6 +138,105 @@ class TestParallelHarborValidation(unittest.TestCase):
 
 
 class TestLLMExtraction(unittest.TestCase):
+    def test_openai_compat_retries_http_429(self) -> None:
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+
+        class FakeResponse:
+            def __init__(self, status: int, data: dict[str, Any]) -> None:
+                self.status_code = status
+                self.headers = httpx.Headers({"retry-after": "0"})
+                self._data = data
+
+            def raise_for_status(self) -> None:
+                if self.status_code >= 400:
+                    response = httpx.Response(
+                        self.status_code,
+                        request=request,
+                        headers=self.headers,
+                        json=self._data,
+                    )
+                    raise httpx.HTTPStatusError(
+                        "rate limited",
+                        request=request,
+                        response=response,
+                    )
+
+            def json(self) -> dict[str, Any]:
+                return self._data
+
+        responses = [
+            FakeResponse(429, {}),
+            FakeResponse(
+                200,
+                {"choices": [{"message": {"content": '{"ready":true}'}}], "usage": {}},
+            ),
+        ]
+
+        class FakeClient:
+            def __init__(self, timeout: float) -> None:
+                self.timeout = timeout
+
+            def __enter__(self) -> "FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                pass
+
+            def post(self, url: str, **kwargs: Any) -> FakeResponse:
+                return responses.pop(0)
+
+        with patch("factory.llm.httpx.Client", FakeClient), patch("factory.llm.time.sleep"):
+            content, prompt_tokens, completion_tokens = LLMClient(
+                LLMConfig(provider="openai", model="gpt-test")
+            )._call_openai_compat(
+                base_url="https://api.openai.com/v1",
+                api_key="test-key",
+                system="Return JSON.",
+                user="Ready?",
+                temperature=0,
+                max_tokens=16,
+            )
+
+        self.assertEqual(content, '{"ready":true}')
+        self.assertEqual((prompt_tokens, completion_tokens), (0, 0))
+
+    def test_openai_compat_reports_quota_429_without_retrying(self) -> None:
+        request = httpx.Request("POST", "https://api.openai.com/v1/chat/completions")
+        response = httpx.Response(
+            429,
+            request=request,
+            json={"error": {"code": "insufficient_quota", "message": "billing limit reached"}},
+        )
+        calls = [0]
+
+        class FakeClient:
+            def __init__(self, timeout: float) -> None:
+                pass
+
+            def __enter__(self) -> "FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                pass
+
+            def post(self, url: str, **kwargs: Any) -> httpx.Response:
+                calls[0] += 1
+                raise httpx.HTTPStatusError("quota", request=request, response=response)
+
+        with patch("factory.llm.httpx.Client", FakeClient):
+            with self.assertRaisesRegex(LLMError, "quota/billing limit reached") as raised:
+                LLMClient(LLMConfig(provider="openai", model="gpt-test"))._call_openai_compat(
+                    base_url="https://api.openai.com/v1",
+                    api_key="test-key",
+                    system="Return JSON.",
+                    user="Ready?",
+                    temperature=0,
+                    max_tokens=16,
+                )
+
+        self.assertIn("insufficient_quota", str(raised.exception))
+        self.assertEqual(calls[0], 1)
+
     def test_extracts_json_with_think_and_fences(self) -> None:
         raw = '<think>reasoning {not json}</think>\n```json\n{"a": 1, "b": "{braces}"}\n```'
         self.assertEqual(extract_json_object(raw), {"a": 1, "b": "{braces}"})
@@ -143,6 +265,40 @@ class TestLLMExtraction(unittest.TestCase):
         )
         self.assertEqual(len(unclosed), 1)
         self.assertEqual(unclosed[0]["replace"], "export function helper() { return 42; }")
+
+    def test_gemma4_ollama_requests_disable_reasoning(self) -> None:
+        captured: list[dict[str, Any]] = []
+
+        class FakeResponse:
+            def raise_for_status(self) -> None:
+                pass
+
+            def json(self) -> dict[str, Any]:
+                return {"message": {"content": '{"ready":true}'}}
+
+        class FakeClient:
+            def __init__(self, timeout: float) -> None:
+                self.timeout = timeout
+
+            def __enter__(self) -> "FakeClient":
+                return self
+
+            def __exit__(self, *args: Any) -> None:
+                pass
+
+            def post(self, url: str, *, json: dict[str, Any]) -> FakeResponse:
+                captured.append(json)
+                return FakeResponse()
+
+        with patch("factory.llm.httpx.Client", FakeClient):
+            LLMClient(LLMConfig(provider="ollama", model="gemma4:12b"))._call_ollama(
+                system="Return JSON.",
+                user="Ready?",
+                temperature=0,
+                max_tokens=16,
+            )
+
+        self.assertIs(captured[0]["think"], False)
 
 
 class TestGitAndRepoAnalysis(unittest.TestCase):
@@ -197,7 +353,14 @@ class TestGeneratorAndMutator(unittest.TestCase):
             'test("parses input", () => { expect(z.string().safeParse(1).success).toBe(false); });',
             required_symbols=["summarizeIssues"],
         )
-        self.assertTrue(any("hand-crafted { code, message }" in issue for issue in manual_issue))
+        self.assertTrue(any("issue-shaped objects" in issue for issue in manual_issue))
+        partial_issue = validate_test_code(
+            'import { expect, test } from "vitest";\n'
+            'import { summarizeIssues } from "zod/v4";\n'
+            'test("summarizes issues", () => { expect(summarizeIssues([{ code: "invalid_type" }])).toBeDefined(); });',
+            required_symbols=["summarizeIssues"],
+        )
+        self.assertTrue(any("partial { code: ... } mocks" in issue for issue in partial_issue))
         self.assertEqual(
             validate_test_code(
                 'import { expect, test } from "vitest";\n'

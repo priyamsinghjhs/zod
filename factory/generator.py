@@ -165,11 +165,10 @@ def validate_test_code(
         issues.append('Remove node:* imports (Zod tsconfig sets "types": [])')
     if "<<<FILE" in code or "<<<END FILE" in code or "<<<EDIT" in code:
         issues.append("Remove template marker tags (<<<FILE/<<<EDIT)")
-    if re.search(
-        r"\{[^{}]*\bcode\s*:[^{}]*\bmessage\s*:|\{[^{}]*\bmessage\s*:[^{}]*\bcode\s*:",
-        code,
-    ):
-        issues.append("Obtain real errors/issues via schema.safeParse(...) instead of hand-crafted { code, message } mock objects")
+    if re.search(r"\{[^{}]*\bcode\s*:", code):
+        issues.append(
+            "Obtain real errors/issues via schema.safeParse(...) instead of hand-crafted issue-shaped objects, including partial { code: ... } mocks"
+        )
     if re.search(r"\b(?:err|error)\.errors\b", code):
         issues.append("In Zod v4, use `.issues` instead of `.errors` on ZodError")
     # Catch unused expectTypeOf import (TS6133 under Zod's noUnusedLocals)
@@ -1013,7 +1012,7 @@ def generate_tests_for_spec(
                 "You are a senior TypeScript QA engineer writing Vitest tests for colinhacks/zod v4.\n"
                 "Rules:\n"
                 '1. Start your test file with the EXACT required imports provided in the user prompt.\n'
-                "2. ALWAYS obtain real errors and issues by calling `.safeParse(...)` on real Zod schemas (`const res = z.object(...).safeParse(invalidInput); if (res.success) throw new Error('expected failure');`), then pass `res.error` or `res.error.issues` matching the exact parameter type (or `[]` when testing zero issues — NEVER pass `res`, `null`, `undefined`, raw `{ name: '...' }` objects, or hand-crafted `{ code, path, message }` mock objects!).\n"
+                "2. ALWAYS obtain real errors and issues by calling `.safeParse(...)` on real Zod schemas (`const res = z.object(...).safeParse(invalidInput); if (res.success) throw new Error('expected failure');`), then pass `res.error` or `res.error.issues` matching the exact parameter type (or `[]` when testing zero issues — NEVER pass `res`, `null`, `undefined`, raw `{ name: '...' }` objects, or any hand-crafted issue object, even partial `{ code: '...' }` mocks!).\n"
                 + sig_arg_hint
                 + "3. Let TypeScript infer types or use `z.ZodError` / `z.core.$ZodError` cleanly (NEVER reference undeclared bare `$Zod*` globals; Zod v4 uses `.issues`, NEVER `.errors`; NEVER hardcode guessed Zod v3 strings like `'name must be a string'` — compare against `res.error.issues[0]!.message` or assert `.toContain('string')` / `.code`!).\n"
                 "4. Zod enables `noUncheckedIndexedAccess: true`: ALWAYS write `arr[0]?.prop` or `arr[0]!` (NEVER bare `arr[0].prop`). NEVER call console.log/warn/error/info/debug, and NEVER import `node:*` built-ins.\n"
@@ -1049,9 +1048,9 @@ def generate_tests_for_spec(
         ][:5]
         line_hint = ("\nOffending lines to remove/fix:\n" + "\n".join(bad_lines)) if bad_lines else ""
         mock_fix_hint = (
-            "\nREPLACE every manual `{ code, message, path }` mock object with real issues from "
+            "\nREPLACE every manual or partial issue object (including `{ code: '...' }`) with real issues from "
             "`const res = z.object({ a: z.string() }).safeParse({ a: 123 }); if (res.success) throw new Error('fail'); const issues = res.error.issues;`!"
-            if any("mock objects" in i for i in issues)
+            if any("issue-shaped" in i for i in issues)
             else ""
         )
         test_feedback = (
@@ -1294,7 +1293,7 @@ def repair_task_draft(
                     system=(
                         "Write a fresh, compiling Vitest test file for colinhacks/zod v4 from scratch (keep concise, 4-5 tests, under ~75 lines).\n"
                         "- Obtain Zod errors/issues ONLY via `const res = z.object(...).safeParse(invalidInput); if (res.success) throw new Error('fail');` "
-                        "and pass `res.error` or `res.error.issues` matching the signature (or `[]` for empty issues; NEVER `null`, NEVER `undefined`, NEVER `res` directly, NEVER raw `{ name: 'a' }`, NEVER mock `{ code, path, message }` objects!).\n"
+                        "and pass `res.error` or `res.error.issues` matching the signature (or `[]` for empty issues; NEVER `null`, NEVER `undefined`, NEVER `res` directly, NEVER raw `{ name: 'a' }`, NEVER any hand-crafted issue object, including partial `{ code: '...' }` mocks!).\n"
                         + sig_arg_hint
                         + "- NEVER hardcode guessed Zod v3 error strings like `'name must be a string'`; read `res.error.issues[0]!.message` dynamically!\n"
                         "- If the function returns a check builder (`$ZodCheck`), call `z.string().check(fn(...)).safeParse(val)`, NEVER `fn(...).safeParse(val)`!\n"
@@ -1345,9 +1344,9 @@ def repair_task_draft(
                 next_test = cand2 + "\n"
                 break
             mock_hint = (
-                " REPLACE every manual `{ code, message, path }` mock object with real issues from "
+                " REPLACE every manual or partial issue object (including `{ code: '...' }`) with real issues from "
                 "`const res = z.object({ a: z.string() }).safeParse({ a: 123 });`!"
-                if any("mock objects" in e for e in val_errs)
+                if any("issue-shaped" in e for e in val_errs)
                 else ""
             )
             qa_retry_note = (

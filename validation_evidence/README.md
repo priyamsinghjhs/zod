@@ -25,3 +25,16 @@ claiming a full submission validation pass.
 The unit suite also verifies that Harbor validation uses two concurrent
 workers when requested, keeps report order deterministic, and fails clearly
 when no task packages exist.
+
+## Current submission status
+
+The retained sample `task-01-group-issues-by-path` passed its sandbox checks:
+15/15 F2P tests, P2P, type-check, build, and all 3 mutation checks. Harbor
+reported the expected `nop=0.0` and `oracle=1.0`. The aggregate report still
+records only 1 of 5 requested tasks, so it is not a complete five-task
+submission.
+
+The latest `gemma4:12b` attempt is recorded under `gemma4/`. It stopped after
+Ollama returned HTTP 500 during source generation while the machine had less
+than 1 GB of free RAM; it did not produce an additional package. Do not count
+that attempt as a successful generation or Harbor run.

@@ -7,6 +7,7 @@ import json
 import subprocess
 import tarfile
 import tempfile
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -104,13 +105,18 @@ def _tar_bytes(files: dict[str, str]) -> bytes:
 
 def _copy_into_container(cid: str, files: dict[str, str]) -> None:
     payload = _tar_bytes(files)
-    proc = subprocess.run(
-        ["docker", "exec", "-i", cid, "tar", "-xf", "-", "-C", "/app"],
-        input=payload,
-        capture_output=True,
-    )
-    if proc.returncode != 0:
-        raise RuntimeError(f"Failed copying files into container {cid}: {proc.stderr.decode(errors='replace')}")
+    for attempt in range(3):
+        proc = subprocess.run(
+            ["docker", "exec", "-i", cid, "tar", "-xf", "-", "-C", "/app"],
+            input=payload,
+            capture_output=True,
+        )
+        if proc.returncode == 0:
+            return
+        error = proc.stderr.decode(errors="replace")
+        if "500 Internal Server Error" not in error or attempt == 2:
+            raise RuntimeError(f"Failed copying files into container {cid}: {error}")
+        time.sleep(0.5 * (attempt + 1))
 
 
 def _exec_container(cid: str, cmd: str, *, timeout: int = 300) -> subprocess.CompletedProcess[str]:

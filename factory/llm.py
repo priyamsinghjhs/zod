@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 import re
 import time
 from dataclasses import dataclass, field
@@ -393,6 +394,8 @@ class LLMClient:
                 {"role": "user", "content": user},
             ],
         }
+        if self.config.model.lower().startswith("gemma4"):
+            payload["think"] = False
         if json_mode:
             payload["format"] = "json"
         with httpx.Client(timeout=self.config.timeout_sec) as client:
@@ -429,8 +432,52 @@ class LLMClient:
             payload["response_format"] = {"type": "json_object"}
         headers = {"Authorization": f"Bearer {api_key}"}
         with httpx.Client(timeout=self.config.timeout_sec) as client:
-            resp = client.post(url, json=payload, headers=headers)
-            resp.raise_for_status()
+            for attempt in range(4):
+                try:
+                    resp = client.post(url, json=payload, headers=headers)
+                    resp.raise_for_status()
+                    break
+                except httpx.HTTPStatusError as exc:
+                    status = exc.response.status_code
+                    error_data: dict[str, Any] = {}
+                    try:
+                        body = exc.response.json()
+                        if isinstance(body, dict) and isinstance(body.get("error"), dict):
+                            error_data = body["error"]
+                    except ValueError:
+                        pass
+                    error_code = str(error_data.get("code") or error_data.get("type") or "")
+                    error_message = str(error_data.get("message") or "").strip()
+                    details = f" ({error_code})" if error_code else ""
+                    if error_message:
+                        details += f": {error_message[:400]}"
+                    if status == 429 and error_code in {
+                        "insufficient_quota",
+                        "billing_hard_limit_reached",
+                    }:
+                        raise LLMError(
+                            f"LLM API quota/billing limit reached{details}. "
+                            "Check the API account's billing and project limits."
+                        ) from exc
+                    if status != 429 and status < 500:
+                        raise
+                    if attempt == 3:
+                        if status == 429:
+                            raise LLMError(
+                                f"LLM API rate limit persisted after 4 attempts{details}. "
+                                "Wait for the rate-limit window to reset or check the account quota."
+                            ) from exc
+                        raise
+                    retry_after = exc.response.headers.get("retry-after")
+                    try:
+                        delay = float(retry_after) if retry_after is not None else (2.0 ** attempt)
+                    except (TypeError, ValueError):
+                        delay = 2.0 ** attempt
+                    time.sleep(min(delay, 30.0))
+                except httpx.TransportError as exc:
+                    if attempt == 3:
+                        raise
+                    time.sleep(min(2.0 ** attempt, 30.0))
             data = resp.json()
         content = data["choices"][0]["message"]["content"]
         usage = data.get("usage") or {}

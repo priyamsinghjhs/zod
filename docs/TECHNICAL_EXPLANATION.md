@@ -61,7 +61,9 @@ also supports OpenAI-compatible endpoints, Gemini, and Anthropic. Model name,
 provider, endpoint, and API keys are configuration, not source constants;
 credentials are read from environment variables and must not be checked in.
 Run reports include model names, call counts, latency, and token counts when
-the provider returns them.
+the provider returns them. For Ollama model names beginning with `gemma4`,
+requests disable the model's optional reasoning mode; this keeps generation
+focused on the required response and avoids reasoning-token latency.
 
 LLM outputs are untrusted input. The factory parses structured responses,
 validates required fields and edits, constrains edit targets to repository

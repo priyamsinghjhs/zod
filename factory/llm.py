@@ -522,7 +522,7 @@ class LLMClient:
                             f"LLM API transport failed after 4 attempts: {exc}"
                         ) from exc
                     time.sleep(min(2.0 ** attempt, 30.0))
-            data = resp.json()
+            data = resp.json() # type: ignore
         content = data["choices"][0]["message"]["content"]
         usage = data.get("usage") or {}
         return content, int(usage.get("prompt_tokens") or 0), int(usage.get("completion_tokens") or 0)

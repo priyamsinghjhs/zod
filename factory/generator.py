@@ -766,8 +766,9 @@ def repair_source_edits(
     base_files: dict[str, str],
     diagnostics: str,
 ) -> list[CodeEdit]:
-    """Repair source edits when tsc / pnpm build / P2P fails before test generation."""
+    """Repair source edits when compilation, P2P, or feature tests fail."""
     diagnostics = strip_ansi(diagnostics)
+    is_f2p_repair = "Failure stage: F2P_POSTPATCH_FAILED" in diagnostics
     subsystem_obj = next((s for s in profile.subsystems if s.key == idea.subsystem_key), None)
     export_guide = subsystem_obj.export_guide if subsystem_obj and subsystem_obj.export_guide else ""
     anchor_terms = subsystem_obj.anchor_terms if subsystem_obj else []
@@ -821,11 +822,16 @@ def repair_source_edits(
             raw_fix = client.complete_text(
                 role=f"repair_source_ts_{idea.task_id}",
                 system=(
-                    "Fix the TypeScript compiler/lint error in ONLY the newly added function(s) below.\n"
-                    "Rules:\n"
-                    "- ALWAYS keep `export` on every public function/const (" + ", ".join(idea.public_symbols) + ").\n"
-                    "- Do NOT write `import` statements; use ONLY identifiers already imported at top of file (see Existing header).\n"
-                    "- NEVER write `.forEach(...)` — Zod runs Biome (`lint/complexity/noForEach`); write `for (const item of items)` loops.\n"
+                    (
+                        "Fix the failing feature-test behavior in ONLY the newly added function(s) below. "
+                        "Follow the specification and failing acceptance criteria; do NOT weaken or edit tests.\n"
+                        if is_f2p_repair
+                        else "Fix the TypeScript compiler/lint error in ONLY the newly added function(s) below.\n"
+                    )
+                    + "Rules:\n"
+                    + "- ALWAYS keep `export` on every public function/const (" + ", ".join(idea.public_symbols) + ").\n"
+                    + "- Do NOT write `import` statements; use ONLY identifiers already imported at top of file (see Existing header).\n"
+                    + "- NEVER write `.forEach(...)` — Zod runs Biome (`lint/complexity/noForEach`); write `for (const item of items)` loops.\n"
                     + scoped_hints
                     + "- Zod sets `noUncheckedIndexedAccess: true`: on `TS2532` (`Object is possibly 'undefined'`), use `arr[i]!`, `arr[i]?.prop`, or a `??` fallback.\n"
                     "- On TS6133 (unused `<T>` or variable): REMOVE the unused `<T>` or parameter.\n"
@@ -845,8 +851,9 @@ def repair_source_edits(
                     f"Existing file tail (`{target_edit.path}`):\n```ts\n{target_tail}\n```\n\n"
                     f"Broken appended code:\n```ts\n{target_edit.replace}\n```\n\n"
                     f"Broken excerpt with line numbers:\n{patched_excerpt_txt}\n\n"
-                    f"{ts_retry_note}"
-                    "Return ONLY the corrected TypeScript code inside ```ts ... ```."
+                    + (f"Specification:\n{instruction_md[:2000]}\n\n" if is_f2p_repair else "")
+                    + f"{ts_retry_note}"
+                    + "Return ONLY the corrected TypeScript code inside ```ts ... ```."
                 ),
                 temperature=0.35 if ts_try == 0 else 0.55,
                 max_tokens=1100,
@@ -876,7 +883,7 @@ def repair_source_edits(
             raw_repair = client.complete_text(
                 role=f"repair_source_{idea.task_id}",
                 system=(
-                    "Fix the TypeScript compiler / build / P2P errors in these Zod v4.5.4 source edits.\n"
+                    "Fix source implementation errors in these Zod v4.5.4 edits. For failing feature tests, follow the specification and failing acceptance criteria; do NOT weaken or edit tests.\n"
                     "- On TS1361 (`X` cannot be used as a value because it was imported using `import type`), replace the runtime use with the correct already-imported runtime value; in `classic/parse.ts`, use `ZodRealError` and keep `ZodError` type-only. `ZodRealError` is constructible with `new ZodRealError(issues)` and has no `.create()` method.\n"
                     "Inspect <<<PATCHED_EXCERPT>>> showing the exact broken lines.\n"
                     "Output replacement <<<EDIT path=\"...\" mode=\"append_eof\">>> (preferred for new exports) or mode=\"replace_exact\" blocks "
@@ -992,7 +999,8 @@ def generate_tests_for_spec(
             "const err = res.error;           // pass when parameter is z.core.$ZodError\n"
             "const issues = res.error.issues; // pass when parameter is z.core.$ZodIssue[] or z.core.$ZodIssueBase[]\n"
             "// Note: toDotPath([\"user\", \"name\"]) === \"user.name\", toDotPath([\"items\", 0, \"name\"]) === \"items[0].name\" (brackets, NEVER \"items.0.name\"), toDotPath([]) === \"\".\n"
-            "```\n\n"
+            "```\n"
+            "To produce distinct real issue codes at one path without mocks, use `z.object({ value: z.string().min(5).regex(/^[A-Z]+$/) }).safeParse({ value: 'x' })`; pass `res.error.issues` from its failed result.\n\n"
         )
     )
     non_nullable_syms = [
@@ -1178,12 +1186,6 @@ def repair_task_draft(
         "does not exist on type" in diagnostics
         and any(f"'{sym}'" in diagnostics for sym in bare_syms)
     )
-    f2p_match = re.search(r"passed\s+(\d+)/(\d+)", diagnostics)
-    f2p_partial_pass = (
-        failure_stage == "F2P_POSTPATCH_FAILED"
-        and f2p_match is not None
-        and int(f2p_match.group(1)) > 0
-    )
     only_test_local_err = (
         bool(diag_error_files)
         and all(ef.endswith(test_leaf) for ef in diag_error_files)
@@ -1191,8 +1193,7 @@ def repair_task_draft(
         and not missing_new_prop
         and failure_stage != "F2P_POSTPATCH_FAILED"
     )
-    # When compiled source already passes >= 1 F2P assertions, keep working source intact and fix test expectations first
-    source_in_diag = (not only_test_local_err) and (not f2p_partial_pass)
+    source_in_diag = not only_test_local_err
 
     new_edits = draft.edits
     if "has no exported member" in diagnostics:
@@ -1293,6 +1294,7 @@ def repair_task_draft(
                     role=f"repair_qa_rewrite_{draft.idea.task_id}",
                     system=(
                         "Write a fresh, compiling Vitest test file for colinhacks/zod v4 from scratch (keep concise, 4-5 tests, under ~75 lines).\n"
+                        "- Output only a complete TypeScript file in one ```ts``` block; do NOT output `<<<EDIT>>>` blocks.\n"
                         "- Obtain Zod errors/issues ONLY via `const res = z.object(...).safeParse(invalidInput); if (res.success) throw new Error('fail');` "
                         "and pass `res.error` or `res.error.issues` matching the signature (or `[]` for empty issues; NEVER `null`, NEVER `undefined`, NEVER `res` directly, NEVER raw `{ name: 'a' }`, NEVER any hand-crafted issue object, including partial `{ code: '...' }` mocks!).\n"
                         + sig_arg_hint
@@ -1331,6 +1333,8 @@ def repair_task_draft(
                     if not q_errs:
                         cand2 = _qualify_bare_zod_core_refs(patched_tests[draft.test_file_path])
             if not cand2 and not qa_edit_blocks and "<<<EDIT" not in raw_test_fix:
+                cand2 = _qualify_bare_zod_core_refs(extract_code_block(raw_test_fix, lang_hint="ts"))
+            if not cand2 and qa_try > 0:
                 cand2 = _qualify_bare_zod_core_refs(extract_code_block(raw_test_fix, lang_hint="ts"))
             val_errs = (
                 validate_test_code(

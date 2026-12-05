@@ -87,6 +87,8 @@ python -m factory.cli generate --repo . --count 5
 
 The base commit, task records, validation outcomes, timing, mutation scores,
 and LLM telemetry are written to `validation_evidence/validation_report.json`.
+Failed verification records also retain the latest generated test and
+diagnostics so a failed run can be debugged without regenerating the task.
 The generated task manifest is `generated_tasks/tasks.jsonl`. The standalone
 Harbor command re-runs the `nop` and `oracle` checks for existing task folders.
 It supports bounded parallel validation (`--workers 2` by default), because

@@ -111,12 +111,20 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
         )
         return rep
 
-    def _record_task_failure(idx: int, stage: str, error: Exception) -> None:
-        task_failures.append({
+    def _record_task_failure(
+        idx: int,
+        stage: str,
+        error: Exception,
+        context: dict[str, Any] | None = None,
+    ) -> None:
+        failure_record = {
             "task_id": f"TASK-{idx}",
             "stage": stage,
             "error": str(error)[:1000],
-        })
+        }
+        if context:
+            failure_record.update(context)
+        task_failures.append(failure_record)
         _flush_reports()
 
     selected_subsystems = (
@@ -136,6 +144,8 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
         t_start = time.perf_counter()
         draft = None
         ver_result = None
+        last_test_code: str | None = None
+        last_verification_diagnostics: str | None = None
         repair_history: list[dict[str, str]] = []
         idea = None
 
@@ -255,6 +265,7 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                 test_code=test_code,
                 edits=edits,
             )
+            last_test_code = draft.test_code
 
             ver_result = None
             for round_idx in range(config.max_repair_rounds + 1):
@@ -280,6 +291,7 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                     stage = ver_result.stage
                     diag = ver_result.diagnostics
 
+                last_verification_diagnostics = diag
                 repair_history.append({"round": f"a{task_attempt}_r{round_idx}", "stage": stage, "error": diag[:800]})
                 first_line = next((ln.strip() for ln in diag.splitlines() if ln.strip()), "")[:120]
                 fail_detail = next((ln.strip() for ln in diag.splitlines() if "AssertionError" in ln or "FAIL " in ln or "error TS" in ln), "")[:140]
@@ -295,7 +307,18 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                             diagnostics=diag,
                         )
                     except LLMError as exc:
-                        _record_task_failure(idx, "LLM_REQUEST_FAILED", exc)
+                        _record_task_failure(
+                            idx,
+                            "LLM_REQUEST_FAILED",
+                            exc,
+                            {
+                                "repair_history": repair_history,
+                                "last_test_code": last_test_code,
+                                "last_verification_diagnostics": last_verification_diagnostics[:5000]
+                                if last_verification_diagnostics
+                                else None,
+                            },
+                        )
                         raise
                     if repaired_draft.test_code == draft.test_code and repaired_draft.edits == draft.edits:
                         repair_history.append({
@@ -306,6 +329,7 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                         print("      -> Repair produced no changes; replanning a different task.")
                         break
                     draft = repaired_draft
+                    last_test_code = draft.test_code
             if ver_result and ver_result.ok:
                 accepted_ideas.append(idea)
                 break
@@ -317,7 +341,18 @@ def run_factory(config: FactoryConfig) -> dict[str, Any]:
                 f"TASK-{idx} failed sandbox verification after replanning: "
                 f"{repair_history[-1] if repair_history else 'unknown error'}"
             )
-            _record_task_failure(idx, "GENERATION_EXHAUSTED", failure)
+            _record_task_failure(
+                idx,
+                "GENERATION_EXHAUSTED",
+                failure,
+                {
+                    "repair_history": repair_history,
+                    "last_test_code": last_test_code,
+                    "last_verification_diagnostics": last_verification_diagnostics[:5000]
+                    if last_verification_diagnostics
+                    else None,
+                },
+            )
             raise failure
 
         task_dir = write_harbor_task_package(

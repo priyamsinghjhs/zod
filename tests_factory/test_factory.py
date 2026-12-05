@@ -173,6 +173,135 @@ class TestSubsystemRetryOrder(unittest.TestCase):
 
 
 class TestTaskDraftRepair(unittest.TestCase):
+    def test_partial_f2p_failure_repairs_source_before_tests(self) -> None:
+        source_path = "packages/zod/src/v4/core/errors.ts"
+        test_path = "packages/zod/src/v4/classic/tests/summarize-issues.feature.test.ts"
+        original_edits = [CodeEdit(path=source_path, mode="append_eof", replace="")]
+        repaired_edits = [
+            CodeEdit(path=source_path, mode="append_eof", replace="export function summarizeIssues() {}\n")
+        ]
+        test_code = (
+            'import { expect, test } from "vitest";\n'
+            'import { summarizeIssues } from "zod/v4";\n'
+            'test("summarizes issues", () => { expect(summarizeIssues([])).toEqual({}); });\n'
+        )
+        idea = PlannedTaskIdea(
+            task_id="TASK-1",
+            subsystem_key="error_diagnostics",
+            title="Summarize issues",
+            category="api_extension",
+            difficulty="easy",
+            target_files=[source_path],
+            public_symbols=["summarizeIssues"],
+            summary="Summarize validation issues.",
+            behavior_rules=["Return a summary of issues.", "Preserve issues from distinct paths."],
+            acceptance_criteria=[
+                "AC-1 summarizes issues.",
+                "AC-2 groups matching paths.",
+                "AC-3 returns an empty result for no issues.",
+            ],
+            test_file_path=test_path,
+        )
+        draft = GeneratedTaskDraft(
+            idea=idea,
+            instruction_md="# Summarize issues\n",
+            test_file_path=test_path,
+            test_code=test_code,
+            edits=original_edits,
+        )
+        profile = SimpleNamespace(
+            all_files=[source_path],
+            subsystems=[],
+            read=lambda _path: "export {};\n",
+        )
+        client = SimpleNamespace(
+            complete_text=lambda **_kwargs: self.fail("source repair should not rewrite the tests")
+        )
+
+        with patch("factory.generator.repair_source_edits", return_value=repaired_edits) as repair_source:
+            repaired = repair_task_draft(
+                client=client,
+                profile=profile,
+                draft=draft,
+                failure_stage="F2P_POSTPATCH_FAILED",
+                diagnostics=(
+                    "Expected all F2P tests to pass (passed 11/15).\n"
+                    "FAIL AC-4: summarizeIssues counts unique codes even with same paths"
+                ),
+            )
+
+        repair_source.assert_called_once()
+        self.assertEqual(repaired.edits, repaired_edits)
+        self.assertEqual(repaired.test_code, test_code)
+
+    def test_full_test_rewrite_fallback_handles_rejected_edit_snippets(self) -> None:
+        source_path = "packages/zod/src/v4/core/api.ts"
+        test_path = "packages/zod/src/v4/classic/tests/case-check.feature.test.ts"
+        original_test = (
+            'import { expect, test } from "vitest";\n'
+            'import { z, validateCaseConsistency } from "zod/v4";\n'
+            'test("case check", () => { expect(z.string().check(validateCaseConsistency()).safeParse("x").success).toBe(false); });\n'
+        )
+        fixed_test = (
+            'import { expect, test } from "vitest";\n'
+            'import { z, validateCaseConsistency } from "zod/v4";\n'
+            'test("case check", () => { expect(z.string().check(validateCaseConsistency()).safeParse("x").success).toBe(true); });\n'
+        )
+        idea = PlannedTaskIdea(
+            task_id="TASK-1",
+            subsystem_key="string_validation_rules",
+            title="Validate string case",
+            category="schema_rule",
+            difficulty="easy",
+            target_files=[source_path],
+            public_symbols=["validateCaseConsistency"],
+            summary="Validate the requested string case.",
+            behavior_rules=["Accept matching case.", "Reject non-matching case."],
+            acceptance_criteria=[
+                "AC-1 accepts matching case.",
+                "AC-2 rejects non-matching case.",
+                "AC-3 handles an empty string.",
+            ],
+            test_file_path=test_path,
+        )
+        original_edits = [CodeEdit(path=source_path, mode="append_eof", replace="")]
+        draft = GeneratedTaskDraft(
+            idea=idea,
+            instruction_md="# Validate string case\n",
+            test_file_path=test_path,
+            test_code=original_test,
+            edits=original_edits,
+        )
+        rejected_edit = (
+            f'<<<EDIT path="{test_path}" mode="replace_exact">>>\n'
+            "<<<SEARCH>>>\n"
+            "not an exact test snippet\n"
+            "<<<REPLACE>>>\n"
+            "fixed\n"
+            "<<<END EDIT>>>"
+        )
+        rewrite_with_bad_edit = (
+            rejected_edit + "\n```ts\n" + fixed_test + "```"
+        )
+        responses = iter([rejected_edit, rewrite_with_bad_edit])
+        client = SimpleNamespace(complete_text=lambda **_kwargs: next(responses))
+        profile = SimpleNamespace(
+            all_files=[source_path],
+            subsystems=[],
+            read=lambda _path: "export function validateCaseConsistency() {}\n",
+        )
+
+        with patch("factory.generator.repair_source_edits", return_value=original_edits):
+            repaired = repair_task_draft(
+                client=client,
+                profile=profile,
+                draft=draft,
+                failure_stage="F2P_POSTPATCH_FAILED",
+                diagnostics="Expected all F2P tests to pass (passed 1/2).\nFAIL AC-1: case check",
+            )
+
+        self.assertEqual(repaired.test_code, fixed_test)
+
     def test_later_qa_retry_can_apply_a_structured_test_edit(self) -> None:
         source_path = "packages/zod/src/v4/core/api.ts"
         test_path = "packages/zod/src/v4/classic/tests/case-check.feature.test.ts"
@@ -229,10 +358,9 @@ class TestTaskDraftRepair(unittest.TestCase):
             client=client,
             profile=profile,
             draft=draft,
-            failure_stage="F2P_POSTPATCH_FAILED",
+            failure_stage="BUILD_OR_TYPECHECK_FAILED",
             diagnostics=(
-                "Expected all F2P tests to pass (passed 14/18).\n"
-                "FAIL AC-1: lowercase check:\nAssertionError: expected true to be false"
+                f"{test_path}:6:5 - error TS2532: Object is possibly 'undefined'.\n"
             ),
         )
 

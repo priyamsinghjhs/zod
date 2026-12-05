@@ -456,7 +456,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "--llm-timeout-sec",
         type=float,
         default=LLMConfig().timeout_sec,
-        help="LLM request timeout in seconds (default: ZOD_FACTORY_TIMEOUT_SEC or 180)",
+        help="LLM request timeout in seconds (default: ZOD_FACTORY_TIMEOUT_SEC or 900)",
     )
     gen.add_argument("--docker-image", default=DEFAULT_DOCKER_IMAGE)
     gen.add_argument("--max-repairs", type=int, default=2)

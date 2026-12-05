@@ -436,7 +436,16 @@ class LLMClient:
             payload["format"] = "json"
         with httpx.Client(timeout=self.config.timeout_sec) as client:
             resp = client.post(url, json=payload)
-            resp.raise_for_status()
+            try:
+                resp.raise_for_status()
+            except httpx.HTTPStatusError:
+                try:
+                    detail = resp.json().get("error", "")
+                except (ValueError, AttributeError):
+                    detail = ""
+                if detail:
+                    raise LLMRequestError(f"Ollama HTTP {resp.status_code}: {str(detail)[:500]}")
+                raise
             data = resp.json()
         content = data.get("message", {}).get("content", "")
         return content, int(data.get("prompt_eval_count") or 0), int(data.get("eval_count") or 0)

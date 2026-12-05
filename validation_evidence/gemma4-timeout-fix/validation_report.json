@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-05T16:47:05Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "elapsed_sec": 899.76,
+  "llm_telemetry": {
+    "total_calls": 9,
+    "successful_calls": 8,
+    "failed_calls": 1,
+    "total_latency_ms": 786317,
+    "total_prompt_tokens": 19337,
+    "total_completion_tokens": 3313,
+    "models_used": [
+      "ollama:gemma4:12b"
+    ]
+  },
+  "suite_summary": {
+    "tasks_requested": 5,
+    "tasks_generated": 0,
+    "tasks_failed": 1,
+    "sandbox_verified": 0,
+    "harbor_validated": 0,
+    "total_mutants": 0,
+    "killed_mutants": 0,
+    "categories": [],
+    "difficulties": []
+  },
+  "tasks": [],
+  "task_failures": [
+    {
+      "task_id": "TASK-1",
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM text call role=ref_swe_TASK-1 failed: Client error '400 Bad Request' for url 'http://127.0.0.1:11434/api/chat'\nFor more information check: https://developer.mozilla.org/en-US/docs/Web/HTTP/Status/400"
+    }
+  ]
+}

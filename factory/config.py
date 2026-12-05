@@ -62,7 +62,7 @@ class LLMConfig(BaseModel):
     base_url: str = Field(default_factory=lambda: os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434"))
     api_key_env: str | None = None
     timeout_sec: float = Field(
-        default_factory=lambda: float(os.environ.get("ZOD_FACTORY_TIMEOUT_SEC", "180.0")),
+        default_factory=lambda: float(os.environ.get("ZOD_FACTORY_TIMEOUT_SEC", "900.0")),
         gt=0,
     )
     temperature_planner: float = 0.3

@@ -60,6 +60,17 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
 class TestDockerSetup(unittest.TestCase):
+    def test_prepatch_runner_error_cannot_verify_a_task(self) -> None:
+        with patch("factory.docker_sandbox._run_docker", return_value=subprocess.CompletedProcess([], 0, "container", "")), \
+             patch("factory.docker_sandbox._copy_into_container"), \
+             patch("factory.docker_sandbox._exec_container", return_value=subprocess.CompletedProcess([], 1, "failed to load configuration", "")):
+            result = factory.docker_sandbox.verify_and_mutate_in_docker(
+                docker_image="test", test_file_path="test.ts", test_code="test",
+                base_files={"x.ts": "before"}, patched_files={"x.ts": "after"}, p2p_tests=[],
+            )
+        self.assertFalse(result.ok)
+        self.assertEqual(result.stage, "F2P_PREPATCH_INVALID_FAILURE")
+
     def test_copy_retries_transient_docker_api_500(self) -> None:
         transient = subprocess.CompletedProcess(
             args=["docker"],

@@ -279,7 +279,7 @@ def verify_and_mutate_in_docker(
         _copy_into_container(cid, {norm_test: test_code})
         pre = _exec_container(
             cid,
-            f'pnpm exec vitest run --reporter=json --outputFile=/tmp/pre.json "{norm_test}"',
+            f'rm -f /tmp/pre.json; pnpm exec vitest run --reporter=json --outputFile=/tmp/pre.json "{norm_test}" >/tmp/vitest_pre.out 2>&1; rc=$?; cat /tmp/vitest_pre.out; if [ -f /tmp/pre.json ]; then cat /tmp/pre.json; fi; exit $rc',
         )
         if pre.returncode == 0:
             return SandboxVerificationResult(
@@ -290,6 +290,16 @@ def verify_and_mutate_in_docker(
                     + pre.stdout[-2000:]
                 ),
                 f2p_pre_passed=True,
+            )
+
+        pre_total, pre_passed, pre_failures = _parse_vitest_json_report(pre.stdout)
+        if pre_total == 0 or pre_passed >= pre_total or "FAIL " not in pre_failures:
+            return SandboxVerificationResult(
+                ok=False,
+                stage="F2P_PREPATCH_INVALID_FAILURE",
+                diagnostics=("Pre-patch run did not report a failing test case; "
+                             "a runner, collection, or setup error cannot establish fail-to-pass.\n"
+                             + strip_ansi(pre.stdout + "\n" + pre.stderr)[-3000:]),
             )
 
         # 2. Apply patched source files and extract clean unified diff (excluding postbuild churn)

@@ -8,6 +8,7 @@ const error: () => errors.$ZodErrorMap = () => {
     file: { unit: "bajtova", verb: "imati" },
     array: { unit: "stavki", verb: "imati" },
     set: { unit: "stavki", verb: "imati" },
+    map: { unit: "stavki", verb: "imati" },
   };
 
   function getSizing(origin: string): { unit: string; verb: string } | null {
@@ -45,6 +46,8 @@ const error: () => errors.$ZodErrorMap = () => {
     json_string: "JSON tekst",
     e164: "E.164 broj",
     credit_card: "broj kreditne kartice",
+    currency_code: "kod valute",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "unos",
   };

@@ -274,6 +274,8 @@ z.mac();
 z.cidrv4();        // ipv4 CIDR block
 z.cidrv6();        // ipv6 CIDR block
 z.creditCard();    // credit card number (Luhn checksum)
+z.currencyCode();  // ISO 4217 currency code
+z.iban();          // IBAN (ISO 7064 mod-97 checksum)
 z.hash("sha256");  // or "sha1", "sha384", "sha512", "md5"
 z.iso.date();
 z.iso.time();
@@ -584,6 +586,32 @@ card.parse("4111  1111 1111 1111"); // ❌ no repeated separators
 card.parse(" 4111111111111111");    // ❌ no surrounding whitespace
 card.parse("4111.1111.1111.1111");  // ❌ spaces and hyphens only
 card.parse("4111111111111112");     // ❌ failed checksum
+```
+
+### Currency codes
+
+The `z.currencyCode()` method validates three-letter ISO 4217 currency codes.
+
+```ts
+const currency = z.currencyCode();
+
+currency.parse("USD"); // ✅
+currency.parse("usd"); // ❌
+currency.parse("ANG"); // ❌ withdrawn from ISO 4217
+```
+
+### IBANs
+
+Validate an International Bank Account Number (IBAN): 2-letter country code, 2 check digits, and 11 to 30 alphanumeric characters with a valid [ISO 7064 MOD 97-10](https://en.wikipedia.org/wiki/International_Bank_Account_Number#Validating_the_IBAN) checksum. The country registry is not consulted, so any country code is accepted and no country's own account length is enforced. Electronic format only.
+
+```ts
+const iban = z.iban();
+iban.parse("DE89370400440532013000");      // ✅
+iban.parse("NO9386011117947");             // ✅
+iban.parse("DE89 3704 0044 0532 0130 00"); // ❌ no spaces
+iban.parse("de89370400440532013000");      // ❌ uppercase only
+iban.parse("DE89370400440532013001");      // ❌ failed checksum
+iban.parse("DE00000000000000000066");      // ❌ check digits are always 02–98
 ```
 
 ### JWTs
@@ -1044,31 +1072,36 @@ optionalYoda.def.innerType; // ZodMiniLiteral<"yoda">
 </Tab>
 </Tabs>
 
-## Exact optionals
+<Callout>
+  **Exact optionals** — To allow an absent key without allowing an explicit `undefined`, use `.exactOptional()`, per TypeScript's [`exactOptionalPropertyTypes`](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes).
 
-To allow an absent key without allowing an explicit `undefined`, per TypeScript's [`exactOptionalPropertyTypes`](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes):
+  <Tabs groupId="lib" items={["Zod", "Zod Mini"]}>
+  <Tab value="Zod">
+  ```ts
+  const User = z.object({
+    name: z.string().optional(),
+    nick: z.string().exactOptional(),
+  });
+  // { name?: string | undefined; nick?: string }
 
-<Tabs groupId="lib" items={["Zod", "Zod Mini"]}>
-<Tab value="Zod">
-```ts
-z.exactOptional(z.string()); // or z.string().exactOptional()
-```
-</Tab>
-<Tab value="Zod Mini">
-```ts
-z.exactOptional(z.string());
-```
-</Tab>
-</Tabs>
+  User.parse({ name: undefined }); // ✅
+  User.parse({ nick: undefined }); // ❌
+  ```
+  </Tab>
+  <Tab value="Zod Mini">
+  ```ts
+  const User = z.object({
+    name: z.optional(z.string()),
+    nick: z.exactOptional(z.string()),
+  });
+  // { name?: string | undefined; nick?: string }
 
-```ts
-const User = z.object({ name: z.string().exactOptional() });
-// { name?: string }
-
-User.parse({}); // ✅
-User.parse({ name: "yoda" }); // ✅
-User.parse({ name: undefined }); // ❌
-```
+  z.parse(User, { name: undefined }); // ✅
+  z.parse(User, { nick: undefined }); // ❌
+  ```
+  </Tab>
+  </Tabs>
+</Callout>
 
 ## Nullables
 
@@ -1245,7 +1278,7 @@ DogWithStrings.parse({ name: "Yeller", extraKey: 42 }); // ❌
 const DogWithStrings = z.catchall(
   z.object({
     name: z.string(),
-    age: z.number().optional(),
+    age: z.optional(z.number()),
   }),
   z.string()
 );
@@ -1382,7 +1415,7 @@ const Base = z.object({
 
 // Extended inherits the refinements of Base
 const Extended = z.safeExtend(Base, {
-  a: z.string().min(10)
+  a: z.string().check(z.minLength(10))
 });
 ```
 </Tab>
@@ -1482,7 +1515,7 @@ const RecipeOptionalIngredients = z.partial(Recipe, {
 
 ### `.exactPartial()`
 
-Identical to `.partial()`, but wraps each field in [`exactOptional()`](#exact-optionals) instead of `optional()`:
+Identical to `.partial()`, but wraps each field in [`exactOptional()`](#optionals) instead of `optional()`:
 
 <Tabs groupId="lib" items={["Zod", "Zod Mini"]}>
 <Tab value="Zod">
@@ -1552,7 +1585,20 @@ const RecipeRequiredDescription = z.required(Recipe, {description: true});
 </Tab>
 </Tabs>
 
+### Symbol keys
 
+A shape can declare a symbol key. A `const` symbol infers as `unique symbol`, so the key is tracked in the inferred type and its value is validated like any other:
+
+```ts
+const TAG = Symbol("tag");
+const Post = z.object({ title: z.string(), [TAG]: z.number() });
+// { title: string; [TAG]: number }
+
+Post.parse({ title: "hello", [TAG]: 42 }); // ✅
+Post.parse({ title: "hello" });            // ❌ the symbol key is required
+```
+
+Declared symbol keys work with `.partial()`, `.pick()`, `.omit()`, `.extend()`, and the rest. Symbol keys the shape doesn't declare are ignored — `z.looseObject()` won't pass them through, and `z.strictObject()` won't flag them.
 
 ## Recursive objects
 
@@ -1598,6 +1644,8 @@ result.subcategories[0] === result; // true
 ```
 </Tab>
 </Tabs>
+
+Register the memoizer in Zod Mini for a recursive `z.union()` as well, or use `z.discriminatedUnion()`.
 
 You can also represent *mutually recursive types*:
 
@@ -1970,6 +2018,22 @@ Each option should be an *object schema* whose discriminator prop (`status` in t
 </Accordion>
 </Accordions>
 
+### `z.getDiscriminatedOption()`
+
+To retrieve a single option by its discriminator value. The value must be one the union declares; anything else is a TypeScript error.
+
+```ts
+const Success = z.object({ status: z.literal("success"), data: z.string() });
+const Failed = z.object({ status: z.literal("failed"), error: z.string() });
+const MyResult = z.discriminatedUnion("status", [Success, Failed]);
+
+z.getDiscriminatedOption(MyResult, "success"); // typeof Success
+z.getDiscriminatedOption(MyResult, "pending"); // ❌ not a declared discriminator
+```
+
+The option is returned as-is, so `.shape` and the other object methods keep working.
+
+If multiple options accept an absent discriminator, looking up `undefined` throws an ambiguity error. Their unique explicit tags remain retrievable.
 
 ## Intersections
 
@@ -2262,13 +2326,21 @@ z.instanceof(URL);
 z.instanceof(Error);
 ```
 
-### Property
+Parsing returns the exact object that was passed in. Unlike `z.object()`, nothing is cloned, so the prototype, the unlisted properties, and the object identity all survive.
+
+```ts
+const url = new URL("https://example.com");
+
+z.instanceof(URL).parse(url) === url; // true
+```
+
+### `z.property()` [#property]
 
 To validate a particular property of a class instance against a Zod schema:
 
 ```ts
 const blobSchema = z.instanceof(URL).check(
-  z.property("protocol", z.literal("https:" as string, "Only HTTPS allowed"))
+  z.property("protocol", z.literal("https:", "Only HTTPS allowed"))
 );
 
 blobSchema.parse(new URL("https://example.com")); // ✅
@@ -2286,18 +2358,51 @@ blobSchema.parse("hello there!"); // ✅
 blobSchema.parse("hello."); // ❌
 ```
 
-Use `z.properties()` to declare several property checks from an object literal. It returns an array to spread into `.check()`.
+### `z.properties()` [#properties]
 
+To check several properties at once:
+
+<Tabs groupId="lib" items={["Zod", "Zod Mini"]}>
+<Tab value="Zod">
 ```ts
-const httpsUrl = z.instanceof(URL).check(
+const okResponse = z.instanceof(Response).check(
   ...z.properties({
-    protocol: z.literal("https:" as string),
-    hostname: z.string().regex(z.regexes.domain),
+    status: z.number().min(200).max(299),
+    redirected: z.literal(false),
   })
 );
 
-httpsUrl.parse(new URL("https://example.com")); // ✅
-httpsUrl.parse(new URL("http://localhost")); // ❌ protocol
+okResponse.parse(new Response("ok")); // ✅
+okResponse.parse(new Response("", { status: 404 })); // ❌ status
+```
+</Tab>
+<Tab value="Zod Mini">
+```ts
+const okResponse = z.instanceof(Response).check(
+  ...z.properties({
+    status: z.number().check(z.minimum(200), z.maximum(299)),
+    redirected: z.literal(false),
+  })
+);
+
+okResponse.parse(new Response("ok")); // ✅
+okResponse.parse(new Response("", { status: 404 })); // ❌ status
+```
+</Tab>
+</Tabs>
+
+Each property is asserted in place. The schemas in the shape are validated but their results are discarded, so a transform or a default never changes the parsed value.
+
+In Zod, `z.instanceof()` also has a `.properties()` method. It spreads the same check and narrows the inferred type:
+
+```ts
+const okResponse = z.instanceof(Response).properties({
+  status: z.number().min(200).max(299),
+  redirected: z.literal(false),
+});
+
+type OkResponse = z.infer<typeof okResponse>;
+// => Response & { status: number; redirected: false }
 ```
 
 ## Refinements
@@ -2621,7 +2726,7 @@ schema.parse({
 ```ts
 const schema = z
   .object({
-    password: z.string().min(8),
+    password: z.string().check(z.minLength(8)),
     confirmPassword: z.string(),
     anotherField: z.string(),
   })
@@ -3444,4 +3549,60 @@ const schema = z.string().apply(withDefault, "anonymous");
 
 schema.parse(undefined); // => "anonymous"
 schema.parse("sandwich"); // => "sandwich"
+```
+
+## Matching an existing type
+
+Sometimes the type comes first: a database model, a type from a generated client, an interface you don't own. Pass it to `z.toZod<T>()` and TypeScript checks that the schema's output type is exactly `T`.
+
+```ts
+type Player = {
+  username: string;
+  xp: number;
+};
+
+const Player = z.toZod<Player>()(
+  z.object({
+    username: z.string(),
+    xp: z.number(),
+  })
+);
+
+Player.shape.username; // ZodString — the schema is returned unchanged
+```
+
+The check is exact type equality, so any drift from the type is a compile error:
+
+```ts
+z.toZod<Player>()(
+  z.object({
+    username: z.string(),
+    xp: z.number(),
+    admin: z.boolean(), // ❌ extra key
+  })
+);
+```
+
+The usual alternative is `satisfies z.ZodType<Player>`, which only checks assignability. It catches a missing required key, but extra keys, omitted optional keys, and a bare `z.any()` all slip through:
+
+```ts
+z.object({
+  username: z.string(),
+  xp: z.number(),
+  admin: z.boolean(),
+}) satisfies z.ZodType<Player>; // ✅ no error
+
+z.any() satisfies z.ZodType<Player>; // ✅ no error
+```
+
+An enum target matches `z.enum(...)`, and stays nominal — a plain literal union doesn't satisfy it:
+
+```ts
+enum Level {
+  Noob = "noob",
+  Pro = "pro",
+}
+
+z.toZod<{ level: Level }>()(z.object({ level: z.enum(Level) })); // ✅
+z.toZod<{ level: Level }>()(z.object({ level: z.enum(["noob", "pro"]) })); // ❌
 ```

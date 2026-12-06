@@ -3,6 +3,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { nodeResolve as resolve } from "@rollup/plugin-node-resolve";
 import { type Plugin, rollup } from "rollup";
+import resolve from "@rollup/plugin-node-resolve";
+import { type Plugin, rollup, type WarningHandlerWithDefault } from "rollup";
 import { beforeAll, describe, expect, it } from "vitest";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -10,8 +12,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // Unlike the rest of the suite, this file bundles the BUILT package: `resolve()` knows
 // nothing about vitest's `@zod/source` condition, so `zod` resolves through `exports` to
 // `packages/zod/index.js`. That is the faithful thing to measure — it is what consumers
-// actually bundle — but it means the assertions are stale until you `pnpm build`. CI is
-// fine, since `pnpm build` precedes `pnpm test`.
+// actually bundle — but it means the assertions are stale until you `nub run build`. CI is
+// fine, since `nub run build` precedes `nub run test`.
 const BUILT_ENTRY = path.join(__dirname, "node_modules", "zod", "index.js");
 
 // Strings unique to a single locale. Grepping the bundle for them proves inclusion
@@ -40,12 +42,12 @@ function entry(code: string): Plugin {
   };
 }
 
-async function bundle(code: string): Promise<string> {
+async function bundle(code: string, onwarn: WarningHandlerWithDefault = () => {}): Promise<string> {
   const build = await rollup({
     input: "ignored",
     plugins: [entry(code), resolve()],
     treeshake: { preset: "smallest", annotations: true },
-    onwarn: () => {},
+    onwarn,
   });
   const { output } = await build.generate({ format: "esm" });
   await build.close();
@@ -54,7 +56,7 @@ async function bundle(code: string): Promise<string> {
 
 describe("locale tree-shaking", () => {
   beforeAll(() => {
-    if (!existsSync(BUILT_ENTRY)) throw new Error(`zod is not built — run \`pnpm build\` first (${BUILT_ENTRY})`);
+    if (!existsSync(BUILT_ENTRY)) throw new Error(`zod is not built — run \`nub run build\` first (${BUILT_ENTRY})`);
   });
 
   for (const spec of SPECIFIERS) {
@@ -78,4 +80,13 @@ describe("locale tree-shaking", () => {
       expect(code).not.toContain(JAPANESE);
     });
   }
+});
+
+// a comment naming an annotation token where none can apply makes every consumer's rollup build warn (#6712)
+it("ships no comment that Rollup reads as a misplaced annotation", async () => {
+  const flagged: string[] = [];
+  await bundle(`import * as z from "zod";\nimport * as m from "zod/mini";\nconsole.log(z, m);`, (w) => {
+    if (w.code === "INVALID_ANNOTATION") flagged.push(path.relative(__dirname, w.id ?? ""));
+  });
+  expect(flagged).toEqual([]);
 });

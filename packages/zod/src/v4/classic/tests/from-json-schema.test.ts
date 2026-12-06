@@ -328,6 +328,71 @@ test("allOf schema", () => {
   expect(result.age).toBe(30);
 });
 
+test("a composed schema rejects whatever one of its members rejects alone", () => {
+  const n = { type: "number" } as const;
+  // each rejects `{ a: 1, role: "admin" }` and accepts `{ a: 1 }`
+  const members: Record<string, z.core.JSONSchema.JSONSchema> = {
+    closed: { type: "object", properties: { a: n }, additionalProperties: false },
+    "additionalProperties not": { type: "object", properties: { a: n }, additionalProperties: { not: {} } },
+    "closed patternProperties": { type: "object", patternProperties: { "^a": n }, additionalProperties: false },
+    propertyNames: { type: "object", propertyNames: { pattern: "^a" } },
+    "property const": { type: "object", properties: { role: { const: "user" } } },
+    maxProperties: { type: "object", maxProperties: 1 },
+  };
+  const siblings: z.core.JSONSchema.JSONSchema[] = [
+    {},
+    true as any,
+    { type: "object" },
+    { required: ["a"] },
+    { type: "object", properties: { role: { type: "string" } } },
+  ];
+  const positions: Record<string, (m: any, o: any) => z.core.JSONSchema.JSONSchema> = {
+    "allOf first": (m, o) => ({ allOf: [m, o] }),
+    "allOf second": (m, o) => ({ allOf: [o, m] }),
+    "allOf of three": (m, o) => ({ allOf: [o, m, o] }),
+    "nested allOf": (m, o) => ({ allOf: [{ allOf: [m, o] }, o] }),
+    $ref: (m, o) => ({ $defs: { M: m }, allOf: [{ $ref: "#/$defs/M" }, o] }),
+    "beside allOf": (m, o) => ({ ...m, allOf: [o] }),
+    "beside anyOf": (m, o) => ({ ...m, anyOf: [o, { type: "string" }] }),
+    "beside oneOf": (m, o) => ({ ...m, oneOf: [o, { type: "string" }] }),
+  };
+  for (const [member, m] of Object.entries(members)) {
+    expect([member, fromJSONSchema(m).safeParse({ a: 1, role: "admin" }).success]).toEqual([member, false]);
+    for (const [position, compose] of Object.entries(positions)) {
+      for (const o of siblings) {
+        const schema = fromJSONSchema(compose(m, o));
+        const label = `${member}, ${position}, beside ${JSON.stringify(o)}`;
+        expect([label, schema.safeParse({ a: 1, role: "admin" }).success]).toEqual([label, false]);
+        expect([label, schema.safeParse({ a: 1 }).success]).toEqual([label, true]);
+      }
+    }
+  }
+});
+
+test("an imported allOf keeps its closed members through toJSONSchema", () => {
+  const closed = { type: "object", properties: { a: { type: "number" } }, additionalProperties: false } as const;
+  const json = z.toJSONSchema(fromJSONSchema({ allOf: [closed, { type: "object" }] }));
+  expect(json.allOf).toMatchObject([{ additionalProperties: false }, { type: "object" }]);
+  expect(fromJSONSchema(json).safeParse({ a: 1, role: "admin" }).success).toBe(false);
+});
+
+test("exporting many intersections does not scan a list per intersection", () => {
+  const shape: Record<string, z.ZodType> = {};
+  for (let i = 0; i < 300; i++) shape[`k${i}`] = z.string().and(z.string()).and(z.string());
+  let walked = 0;
+  const { includes } = Array.prototype;
+  Array.prototype.includes = function (this: unknown[], ...args: [unknown, number?]) {
+    walked += this.length;
+    return includes.apply(this, args);
+  };
+  try {
+    z.toJSONSchema(z.object(shape));
+  } finally {
+    Array.prototype.includes = includes;
+  }
+  expect(walked).toBeLessThan(10_000);
+});
+
 test("allOf with empty array", () => {
   // Empty allOf without explicit type returns any
   const schema1 = fromJSONSchema({
@@ -445,6 +510,51 @@ test("local $ref resolution", () => {
   });
   expect(schema.parse({ name: "John" })).toEqual({ name: "John" });
   expect(() => schema.parse({})).toThrow();
+});
+
+test("local $ref resolution walks the whole JSON Pointer", () => {
+  const defs: Record<string, any> = {
+    Envelope: {
+      type: "object",
+      properties: { payload: { type: "object", properties: { ok: { const: true } }, required: ["ok"] } },
+    },
+    Never: false,
+  };
+  for (const [$schema, key] of [
+    ["https://json-schema.org/draft/2020-12/schema", "$defs"],
+    ["http://json-schema.org/draft-07/schema#", "definitions"],
+  ] as const) {
+    const nested = fromJSONSchema({ $schema, [key]: defs, $ref: `#/${key}/Envelope/properties/payload` });
+    expect(nested.safeParse({ ok: true }).success).toBe(true);
+    expect(nested.safeParse({ ok: false }).success).toBe(false);
+    expect(nested.safeParse({}).success).toBe(false);
+
+    // a reference to a false schema rejects everything rather than reading as missing
+    const never = fromJSONSchema({
+      $schema,
+      [key]: defs,
+      type: "object",
+      properties: { a: { $ref: `#/${key}/Never` } },
+    });
+    expect(never.safeParse({}).success).toBe(true);
+    expect(never.safeParse({ a: 1 }).success).toBe(false);
+  }
+
+  expect(
+    fromJSONSchema({ type: "object", properties: { a: { type: "string" }, b: { $ref: "#/properties/a" } } }).safeParse({
+      b: 1,
+    }).success
+  ).toBe(false);
+
+  // a missing segment, an inherited name, a non-schema target and an anchor all stay unresolved
+  for (const $ref of [
+    "#/$defs/Envelope/properties/missing",
+    "#/$defs/constructor",
+    "#/$defs/Envelope/type",
+    "#Envelope",
+  ]) {
+    expect(() => fromJSONSchema({ $defs: defs, $ref })).toThrow("Reference not found");
+  }
 });
 
 test("local $ref resolution unescapes JSON Pointer tokens", () => {
@@ -1307,4 +1417,161 @@ test("__proto__ annotation key reaches the registry", () => {
   const meta = registry.get(schema)!;
   expect(Object.prototype.hasOwnProperty.call(meta, "__proto__")).toBe(true);
   expect(meta.__proto__).toEqual({ custom: 1 });
+});
+
+test("minProperties and maxProperties count the raw input", () => {
+  const schema = fromJSONSchema({
+    type: "object",
+    properties: { a: { type: "string" } },
+    minProperties: 1,
+    maxProperties: 2,
+  });
+  expect(schema.safeParse({ a: "x" }).success).toBe(true);
+  expect(schema.safeParse({}).error!.issues[0]).toMatchObject({ code: "too_small", origin: "object", minimum: 1 });
+  expect(schema.safeParse({ a: "x", b: 1, c: 2 }).error!.issues[0]).toMatchObject({
+    code: "too_big",
+    origin: "object",
+    maximum: 2,
+  });
+  // raw input: a defaulted property does not satisfy the minimum, and a dropped __proto__ still counts
+  const defaulted = fromJSONSchema({
+    type: "object",
+    properties: { a: { type: "string", default: "x" } },
+    minProperties: 1,
+  });
+  expect(defaulted.safeParse({}).success).toBe(false);
+  const capped = fromJSONSchema({ type: "object", maxProperties: 1 });
+  expect(capped.safeParse(JSON.parse('{"__proto__":1,"a":1}')).success).toBe(false);
+  expect(z.toJSONSchema(schema)).toMatchObject({ minProperties: 1, maxProperties: 2 });
+});
+
+test("minProperties composes with propertyNames in one guard", () => {
+  const schema = fromJSONSchema({ type: "object", propertyNames: { pattern: "^a" }, minProperties: 1 });
+  expect(schema.safeParse({}).error!.issues[0]!.code).toBe("too_small");
+  expect(schema.safeParse({ b: 1 }).error!.issues[0]!.code).toBe("invalid_key");
+  expect(schema.safeParse({ a: 1 }).success).toBe(true);
+});
+
+test("uniqueItems rejects structural duplicates", () => {
+  const schema = fromJSONSchema({ type: "array", uniqueItems: true });
+  expect(
+    schema.safeParse([
+      { a: 1, b: 2 },
+      { b: 2, a: 1 },
+    ]).error!.issues[0]
+  ).toMatchObject({
+    code: "custom",
+    path: [1],
+  });
+  expect(schema.safeParse([1, "1", true, 1]).success).toBe(false);
+  expect(schema.safeParse([{ a: 1 }, { a: 2 }, [1], [2]]).success).toBe(true);
+  expect(z.toJSONSchema(schema)).toMatchObject({ uniqueItems: true });
+});
+
+test("contains with minContains and maxContains", () => {
+  const schema = fromJSONSchema({ type: "array", contains: { type: "integer" } });
+  expect(schema.safeParse(["a"]).success).toBe(false);
+  expect(schema.safeParse(["a", 1]).success).toBe(true);
+  const bounded = fromJSONSchema({ type: "array", contains: { type: "integer" }, minContains: 2, maxContains: 3 });
+  expect(bounded.safeParse([1, "a"]).success).toBe(false);
+  expect(bounded.safeParse([1, 2, "a"]).success).toBe(true);
+  expect(bounded.safeParse([1, 2, 3, 4]).success).toBe(false);
+  // minContains: 0 accepts an array with no matches at all
+  expect(fromJSONSchema({ type: "array", contains: { type: "integer" }, minContains: 0 }).safeParse([]).success).toBe(
+    true
+  );
+  expect(z.toJSONSchema(bounded)).toMatchObject({ contains: { type: "integer" }, minContains: 2, maxContains: 3 });
+});
+
+test("uniqueItems and contains see the raw instance, not the parsed output", () => {
+  const items = { type: "object", properties: { a: { type: "string", default: "x" } } } as const;
+  // no instance item carries `a`; the default must not synthesize the match
+  const contains = fromJSONSchema({
+    type: "array",
+    items,
+    contains: { type: "object", properties: { a: { const: "x" } }, required: ["a"] },
+  });
+  expect(contains.safeParse([{}]).success).toBe(false);
+  expect(contains.safeParse([{ a: "x" }]).success).toBe(true);
+  // the instance items differ; the default must not collapse them into duplicates
+  const unique = fromJSONSchema({ type: "array", items, uniqueItems: true });
+  expect(unique.safeParse([{ a: "x" }, {}]).success).toBe(true);
+  expect(unique.safeParse([{}, {}]).error!.issues[0]).toMatchObject({ code: "custom", path: [1] });
+});
+
+test("a guard keyword takes precedence over the length keywords", () => {
+  const schema = fromJSONSchema({ type: "array", items: { type: "integer" }, minItems: 3, uniqueItems: true });
+  // the guard runs on the input side of the pipe, so its issue aborts before minItems is reached
+  expect(schema.safeParse([1, 1]).error!.issues.map((i) => i.code)).toEqual(["custom"]);
+  expect(schema.safeParse([1, 2]).error!.issues.map((i) => i.code)).toEqual(["too_small"]);
+});
+
+test("a guard keyword drops default and examples from the input-mode document", () => {
+  // the guard is a transform on the pipe's input side, and toJSONSchema strips annotations from a transforming schema in input mode
+  const schema = fromJSONSchema({ type: "array", uniqueItems: true, default: [], examples: [[1]] });
+  expect(z.toJSONSchema(schema, { io: "input" })).not.toHaveProperty("default");
+  expect(z.toJSONSchema(schema, { io: "output" })).toMatchObject({ default: [], examples: [[1]] });
+  // without a guard keyword both modes carry them
+  const plain = fromJSONSchema({ type: "array", default: [], examples: [[1]] });
+  expect(z.toJSONSchema(plain, { io: "input" })).toMatchObject({ default: [], examples: [[1]] });
+});
+
+test("uniqueItems equality follows JSON semantics", () => {
+  const schema = fromJSONSchema({ type: "array", uniqueItems: true });
+  expect(schema.safeParse([1, "1", true, null]).success).toBe(true);
+  expect(schema.safeParse([{ a: undefined }, {}]).success).toBe(true);
+  expect(
+    schema.safeParse([
+      [1, [2]],
+      [1, [2]],
+    ]).success
+  ).toBe(false);
+  expect(schema.safeParse([{ a: "b=c" }, { "a=b": "c" }]).success).toBe(true);
+  // every duplicate is reported against the first element it matches
+  expect(schema.safeParse([1, 1, 1]).error!.issues.map((i) => i.path[0])).toEqual([1, 2]);
+  // a cycle cannot be compared, so it is never called a duplicate rather than hanging
+  const cyclic: any = {};
+  cyclic.self = cyclic;
+  expect(schema.safeParse([cyclic, cyclic]).success).toBe(true);
+});
+
+test("a carried subschema that references $defs is dropped rather than emitted dangling", () => {
+  const schema = fromJSONSchema({
+    type: "array",
+    contains: { $ref: "#/$defs/Hit" },
+    $defs: { Hit: { type: "object", properties: { id: { type: "string" } }, required: ["id"] } },
+  });
+  // enforcement is unaffected; only the round trip gives the keyword up
+  expect(schema.safeParse([{ id: "a" }]).success).toBe(true);
+  expect(schema.safeParse([{}]).success).toBe(false);
+  expect(JSON.stringify(z.toJSONSchema(schema))).not.toContain("$ref");
+  expect(z.toJSONSchema(schema)).not.toHaveProperty("contains");
+  // an inline subschema is self-contained, so it still round-trips
+  const inline = fromJSONSchema({ type: "array", contains: { type: "integer" } });
+  expect(z.toJSONSchema(inline)).toMatchObject({ contains: { type: "integer" } });
+  // only schema positions are walked, so a `$ref` key in instance data or an unknown annotation still travels
+  for (const annotation of [{ default: { $ref: "literal" } }, { "x-note": { $ref: "literal" } }]) {
+    const annotated = fromJSONSchema({ type: "array", contains: { type: "integer", ...annotation } });
+    expect(annotated.safeParse(["x"]).success).toBe(false);
+    expect(z.toJSONSchema(annotated)).toMatchObject({ contains: { type: "integer" } });
+  }
+  // draft-7 `dependencies` is a schema map; its array form names properties and holds no reference
+  const dependent = fromJSONSchema({
+    type: "array",
+    contains: { type: "object", dependencies: { a: { $ref: "#/definitions/Hit" } } },
+    definitions: { Hit: { type: "object" } },
+  });
+  expect(z.toJSONSchema(dependent)).not.toHaveProperty("contains");
+  const named = fromJSONSchema({
+    type: "array",
+    contains: { type: "object", dependencies: { a: ["b"] } },
+  });
+  expect(z.toJSONSchema(named)).toMatchObject({ contains: { dependencies: { a: ["b"] } } });
+  // a reference nested in a schema position is still caught
+  const nested = fromJSONSchema({
+    type: "array",
+    contains: { type: "array", items: { $ref: "#/$defs/Hit" } },
+    $defs: { Hit: { type: "string" } },
+  });
+  expect(z.toJSONSchema(nested)).not.toHaveProperty("contains");
 });

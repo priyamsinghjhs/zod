@@ -95,6 +95,8 @@ const error: () => errors.$ZodErrorMap = () => {
     json_string: "JSON տող",
     e164: "E.164 համար",
     credit_card: "կրեդիտ քարտի համար",
+    currency_code: "արժույթի կոդ",
+    iban: "IBAN",
     jwt: "JWT",
     template_literal: "մուտք",
   };
@@ -120,7 +122,7 @@ const error: () => errors.$ZodErrorMap = () => {
       }
       case "invalid_value":
         if (issue.values.length === 1)
-          return `Սխալ մուտքագրում․ սպասվում էր ${util.stringifyPrimitive(issue.values[1])}`;
+          return `Սխալ մուտքագրում․ սպասվում էր ${util.stringifyPrimitive(issue.values[0])}`;
         return `Սխալ տարբերակ․ սպասվում էր հետևյալներից մեկը՝ ${util.joinValues(issue.values, "|")}`;
       case "too_big": {
         const adj = issue.inclusive ? "<=" : "<";

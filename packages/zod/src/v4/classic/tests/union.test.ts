@@ -180,6 +180,54 @@ test("surface continuable errors only if they exist", () => {
   `);
 });
 
+test("surface an option a check stopped when none can continue", () => {
+  // the size cap aborts before parsing elements
+  const schema = z.union([z.array(z.string()).max(2), z.string()]);
+  expect(schema.safeParse(["a", "b", "c"]).error!.issues).toMatchObject([
+    { code: "too_big", origin: "array", path: [] },
+  ]);
+  expect(z.union([z.int(), z.number().max(5)]).safeParse(7.5).error!.issues).toMatchObject([{ code: "too_big" }]);
+  const both = z.union([z.array(z.string()).max(2), z.array(z.number()).max(1)]);
+  expect(both.safeParse(["a", "b", "c"]).error!.issues).toMatchObject([{ code: "invalid_union" }]);
+});
+
+test("surface an option a size cap stopped on encode", () => {
+  const over = ["a", "b", "c"];
+  const tooBig = [{ code: "too_big", path: [] }];
+  const encode = (option: z.ZodType, input: unknown) =>
+    z.safeEncode(z.union([option, z.string()]), input as any).error!.issues;
+
+  expect(encode(z.array(z.string()).max(2), over)).toMatchObject(tooBig);
+  expect(
+    encode(
+      z
+        .array(z.string())
+        .refine(() => true)
+        .max(2),
+      over
+    )
+  ).toMatchObject(tooBig);
+  expect(encode(z.set(z.string()).max(2), new Set(over))).toMatchObject(tooBig);
+  expect(encode(z.map(z.string(), z.string()).max(0), new Map([["a", "b"]]))).toMatchObject(tooBig);
+  // a container check runs its own first pass around the cap below it
+  expect(
+    encode(
+      z.object({ l: z.array(z.string()).max(2) }).refine(() => true),
+      { l: over }
+    )
+  ).toMatchObject([{ code: "too_big", path: ["l"] }]);
+
+  // a type failure beside the cap, or a second capped option, still gives invalid_union
+  expect(
+    encode(
+      z.object({ a: z.string(), l: z.array(z.string()).max(2) }).refine(() => true),
+      { a: 1, l: over }
+    )
+  ).toMatchObject([{ code: "invalid_union" }]);
+  const both = z.union([z.array(z.string()).max(2), z.array(z.number()).max(1)]);
+  expect(z.safeEncode(both, over).error!.issues).toMatchObject([{ code: "invalid_union" }]);
+});
+
 // z.xor() tests
 test("z.xor() - exactly one match succeeds", () => {
   const schema = z.xor([z.string(), z.number()]);
@@ -307,4 +355,58 @@ test("z.discriminatedUnion with empty options constructs and rejects", () => {
     expect((obj.error.issues[0] as any).errors).toEqual([]);
     expect((obj.error.issues[0] as any).options).toEqual([]);
   }
+});
+
+test("an issue every option reports is reported once, beside the union", () => {
+  const schema = z.union([
+    z.object({ a: z.string(), t: z.literal("x") }),
+    z.object({ a: z.string(), t: z.literal("y") }),
+    z.object({ a: z.string({ error: "own message" }), t: z.literal("z") }),
+  ]);
+  const paths = (r: any) =>
+    r.error.issues.map((iss: any) => [iss.path, iss.errors?.map((o: any) => o.map((i: any) => i.path))]);
+
+  // the third option words its `a` issue differently, so only `t` is left per option
+  expect(paths(schema.safeParse({ a: 1, t: "w" }))).toEqual([
+    [
+      [],
+      [
+        [["a"], ["t"]],
+        [["a"], ["t"]],
+        [["a"], ["t"]],
+      ],
+    ],
+  ]);
+  expect(paths(z.union(schema.options.slice(0, 2)).safeParse({ a: 1, t: "w" }))).toEqual([
+    [[], [[["t"]], [["t"]]]],
+    [["a"], undefined],
+  ]);
+
+  // an option failing on nothing else is the closest match, so the shared issue alone is reported
+  expect(z.union(schema.options.slice(0, 2)).safeParse({ a: 1, t: "x" }).error!.issues).toMatchObject([
+    { code: "invalid_type", path: ["a"] },
+  ]);
+});
+
+test("a recursive union reports a failing chain in linear size", () => {
+  const U: any = z.union([
+    z.object({
+      kind: z.literal("a"),
+      get child() {
+        return U.optional();
+      },
+    }),
+    z.object({
+      kind: z.literal("b"),
+      get child() {
+        return U.optional();
+      },
+    }),
+  ]);
+  let input: any = { kind: "c" };
+  for (let i = 0; i < 40; i++) input = { kind: "c", child: input };
+  const { error } = U.safeParse(input);
+  expect(error.issues.length).toBe(41);
+  expect(error.issues[40].path.length).toBe(40);
+  expect(error.message.length).toBeLessThan(100_000);
 });

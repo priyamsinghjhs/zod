@@ -166,11 +166,11 @@ add(
   z.union([z.object({ a: z.string() }), z.object({ b: z.number() }), z.object({ c: z.boolean() })]),
   { c: true }
 );
-const du = (n: number) =>
-  z.discriminatedUnion(
-    "kind",
-    Array.from({ length: n }, (_, i) => z.object({ kind: z.literal(`k${i}`), v: z.number() }))
-  ) as z.ZodType;
+const du = (n: number) => {
+  const variants = Array.from({ length: n }, (_, i) => z.object({ kind: z.literal(`k${i}`), v: z.number() }));
+  if (!variants.length) throw new Error("Expected at least one variant");
+  return z.discriminatedUnion("kind", [variants[0]!, ...variants.slice(1)]);
+};
 add("union", "discriminated (3)", du(3), { kind: "k2", v: 1 });
 add("union", "discriminated (10)", du(10), { kind: "k9", v: 1 });
 

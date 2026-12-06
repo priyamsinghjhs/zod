@@ -1,0 +1,31 @@
+diff --git a/packages/zod/src/v4/classic/external.ts b/packages/zod/src/v4/classic/external.ts
+index 95ee454a..4cc9f8fd 100644
+--- a/packages/zod/src/v4/classic/external.ts
++++ b/packages/zod/src/v4/classic/external.ts
+@@ -23,6 +23,7 @@ export {
+   prettifyError,
+   formatError,
+   flattenError,
++  alphanumeric,
+   TimePrecision,
+   util,
+   NEVER,
+diff --git a/packages/zod/src/v4/core/api.ts b/packages/zod/src/v4/core/api.ts
+index 48c26d45..2019a911 100644
+--- a/packages/zod/src/v4/core/api.ts
++++ b/packages/zod/src/v4/core/api.ts
+@@ -1857,3 +1857,14 @@ export function _stringFormat<Format extends string>(
+   const inst = new Class(def);
+   return inst as any;
+ }
++
++export function alphanumeric(): checks.$ZodCheck<string> {
++  return _superRefine<string>((input, ctx) => {
++    if (!/^[a-zA-Z0-9]*$/.test(input)) {
++      ctx.addIssue({
++        code: "custom",
++        message: "Input must be alphanumeric",
++      });
++    }
++  });
++}

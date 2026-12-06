@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-03-fallback-validation-strategy"
+    },
+    "trial_name": "task-03-fallback-validation-stra__4RoeFsy",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-03-fallback-validation-strategy\\oracle\\2026-12-06__12-40-59",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "70a5dd57-885c-4b23-bd57-17a1bd7375de"
+}

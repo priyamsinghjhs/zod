@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-05T04:36:45Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "elapsed_sec": 0.54,
+  "llm_telemetry": {
+    "total_calls": 1,
+    "successful_calls": 0,
+    "failed_calls": 1,
+    "total_latency_ms": 0,
+    "total_prompt_tokens": 0,
+    "total_completion_tokens": 0,
+    "models_used": [
+      "openai:gpt-6.2-astra"
+    ]
+  },
+  "suite_summary": {
+    "tasks_requested": 1,
+    "tasks_generated": 0,
+    "tasks_failed": 1,
+    "sandbox_verified": 0,
+    "harbor_validated": 0,
+    "total_mutants": 0,
+    "killed_mutants": 0,
+    "categories": [],
+    "difficulties": []
+  },
+  "tasks": [],
+  "task_failures": [
+    {
+      "task_id": "TASK-1",
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM role=planner_error_diagnostics failed: Missing API key in environment variables for OpenAI-compatible provider"
+    }
+  ]
+}

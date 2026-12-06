@@ -1,0 +1,12 @@
+{
+    "jobs_dir": "C:\\Users\\91895\\zod\\validation_evidence\\ollama\\harbor_runs\\task-01-add-alphanumeric-string-validation-check\\oracle",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "tasks": [
+        {
+            "path": "C:\\Users\\91895\\zod\\generated_tasks\\ollama\\task-01-add-alphanumeric-string-validation-check"
+        }
+    ]
+}

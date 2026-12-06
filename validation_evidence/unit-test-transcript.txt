@@ -1,0 +1,7 @@
+Validated task-a: nop=0.0 oracle=1.0 passed=True
+Validated task-b: nop=0.0 oracle=1.0 passed=True
+......................
+----------------------------------------------------------------------
+Ran 22 tests in 0.663s
+
+OK

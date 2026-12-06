@@ -1,0 +1,24 @@
+{
+  "results": [
+    {
+      "task_folder": "task-01-add-summaryissuecount-helper-for-error-diagn",
+      "harbor_passed": true,
+      "nop": {
+        "passed": true,
+        "reward": 0.0,
+        "expected": 0.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\ollama-4k\\harbor_runs\\task-01-add-summaryissuecount-helper-for-error-diagn\\nop\\2026-12-05__13-28-08\\result.json",
+        "error": ""
+      },
+      "oracle": {
+        "passed": true,
+        "reward": 1.0,
+        "expected": 1.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\ollama-4k\\harbor_runs\\task-01-add-summaryissuecount-helper-for-error-diagn\\oracle\\2026-12-05__13-29-06\\result.json",
+        "error": ""
+      }
+    }
+  ]
+}

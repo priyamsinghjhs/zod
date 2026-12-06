@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\task-01-group-issues-by-path"
+    },
+    "trial_name": "task-01-group-issues-by-path__aKCHrNi",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\harbor_runs\\task-01-group-issues-by-path\\oracle\\2026-12-05__07-36-35",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "477291f3-4f33-4875-b2e6-11edeabcdad1"
+}

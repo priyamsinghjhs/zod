@@ -8,5 +8,13 @@
     "types": []
   },
   "include": ["**/*.ts", "**/*.mts", "**/*.cts"],
-  "exclude": ["**/*.d.ts", "**/*.d.cts", "**/*.d.mts", "packages/docs", "vitest.root.mjs"]
+  "exclude": [
+    "**/*.d.ts",
+    "**/*.d.cts",
+    "**/*.d.mts",
+    "generated_tasks",
+    "generated_tasks_*",
+    "packages/docs",
+    "vitest.root.mjs"
+  ]
 }

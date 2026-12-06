@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { nodeResolve as resolve } from "@rollup/plugin-node-resolve";
+import { type Plugin, rollup } from "rollup";
 import resolve from "@rollup/plugin-node-resolve";
 import { type Plugin, rollup, type WarningHandlerWithDefault } from "rollup";
 import { beforeAll, describe, expect, it } from "vitest";

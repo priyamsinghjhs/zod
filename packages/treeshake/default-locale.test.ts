@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import resolve from "@rollup/plugin-node-resolve";
+import { nodeResolve as resolve } from "@rollup/plugin-node-resolve";
 import { type Plugin, rollup } from "rollup";
 import { afterAll, beforeAll, expect, test } from "vitest";
 

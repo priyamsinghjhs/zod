@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\ollama-4k\\task-01-add-summaryissuecount-helper-for-error-diagn"
+    },
+    "trial_name": "task-01-add-summaryissuecount-he__hLNdCLF",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\ollama-4k\\harbor_runs\\task-01-add-summaryissuecount-helper-for-error-diagn\\oracle\\2026-12-05__13-29-06",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "1960fbca-b1ba-4a87-b684-b0dd982660bf"
+}

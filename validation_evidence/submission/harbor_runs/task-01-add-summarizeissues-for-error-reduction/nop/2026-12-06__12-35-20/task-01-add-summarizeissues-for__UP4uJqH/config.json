@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-01-add-summarizeissues-for-error-reduction"
+    },
+    "trial_name": "task-01-add-summarizeissues-for__UP4uJqH",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-add-summarizeissues-for-error-reduction\\nop\\2026-12-06__12-35-20",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "224d7c87-9b5e-4d92-bab2-060986cbde87"
+}

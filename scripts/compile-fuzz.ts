@@ -6,7 +6,7 @@
 //
 // Not wired into CI: it is a hunting tool, and a seed that finds something new should become a fixture in compile-differential.test.ts rather than a flaky test run.
 import * as z from "zod";
-import { INVALID, ZodCompileAsyncError, ZodCompileUnsupportedError, compile, compileFastpass } from "zod/v4/core";
+import { INVALID, ZodCompileAsyncError, ZodCompileUnsupportedError, compile, compileFn } from "zod/v4/core";
 
 // Seeded PRNG so a failure is reproducible from its seed alone.
 let seed = Number(process.argv[2] ?? 12345);
@@ -367,7 +367,7 @@ for (let r = 0; r < ROUNDS && failures.length < 5; r++) {
     if (expected.success !== got.success) {
       let code = "";
       try {
-        code = (compileFastpass(built.schema, { debug: true }) as any).code ?? "";
+        code = compileFn(built.schema, { debug: true }).code ?? "";
       } catch {}
       let branches = "";
       const opts = (built.schema._zod.def as any).options as any[] | undefined;
@@ -377,7 +377,7 @@ for (let r = 0; r < ROUNDS && failures.length < 5; r++) {
             const rt = o.safeParse(input);
             let cp = "refused";
             try {
-              const f = compileFastpass(o);
+              const f = compileFn(o);
               const v = f(input);
               cp = v === INVALID ? "INVALID" : (ser(v)?.slice(0, 40) ?? "?");
             } catch (e) {
@@ -385,7 +385,7 @@ for (let r = 0; r < ROUNDS && failures.length < 5; r++) {
             }
             let bcode = "";
             try {
-              bcode = ((compileFastpass(o, { debug: true }) as any).code ?? "")
+              bcode = (compileFn(o, { debug: true }).code ?? "")
                 .split("\n")
                 .map((l: string) => `          ${l}`)
                 .join("\n");

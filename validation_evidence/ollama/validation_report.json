@@ -1,0 +1,127 @@
+{
+  "generated_at": "2026-12-05T08:55:28Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "elapsed_sec": 2651.88,
+  "llm_telemetry": {
+    "total_calls": 18,
+    "successful_calls": 16,
+    "failed_calls": 2,
+    "total_latency_ms": 2060650,
+    "total_prompt_tokens": 38027,
+    "total_completion_tokens": 6989,
+    "models_used": [
+      "ollama:gemma4:12b"
+    ]
+  },
+  "suite_summary": {
+    "tasks_requested": 5,
+    "tasks_generated": 1,
+    "tasks_failed": 1,
+    "sandbox_verified": 1,
+    "harbor_validated": 1,
+    "total_mutants": 1,
+    "killed_mutants": 1,
+    "categories": [
+      "schema_rule"
+    ],
+    "difficulties": [
+      "medium"
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "TASK-1",
+      "folder": "task-01-add-alphanumeric-string-validation-check",
+      "title": "Add alphanumeric string validation check",
+      "category": "schema_rule",
+      "difficulty": "medium",
+      "subsystem": "string_validation_rules",
+      "target_files": [
+        "packages/zod/src/v4/core/api.ts",
+        "packages/zod/src/v4/core/checks.ts"
+      ],
+      "public_symbols": [
+        "alphanumeric"
+      ],
+      "test_file_path": "packages/zod/src/v4/classic/tests/alphanumeric.feature.test.ts",
+      "elapsed_sec": 2094.74,
+      "repair_rounds": 5,
+      "repair_history": [
+        {
+          "round": "a0_src0",
+          "stage": "SOURCE_COMPILE_OR_P2P",
+          "error": "packages/zod/src/v4/core/errors.ts:566:1 - error TS1128: Declaration or statement expected.\n\n566 }\n    ~\n\n\nFound 1 error in packages/zod/src/v4/core/errors.ts:566"
+        },
+        {
+          "round": "a0_src1",
+          "stage": "SOURCE_COMPILE_OR_P2P",
+          "error": "src/v4/core/errors.ts:561:19 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nsrc/v4/core/errors.ts:561:42 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\nsrc/v4/core/errors.ts:562:19 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n\nChecked 2 files in 34ms. No fixes applied.\nFound 3 errors.\n\nsrc/v4/core/errors.ts:561:19 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n\n  \u00d7 The computed expression can be simplified without the use of a string literal.\n  \n    559 \u2502     const message = mapper(issue);\n    560 \u2502     if (path.length === 0) {\n  > 561 \u2502       fieldErrors[\"_root\"] = fieldErrors[\"_root\"] ?? [];\n        \u2502                   ^^^^^^^\n    562 \u2502       fieldErrors[\"_root\"]!.push(message);\n    563 "
+        },
+        {
+          "round": "a0_r0",
+          "stage": "F2P_POSTPATCH_FAILED",
+          "error": "Expected all F2P tests to pass (passed 11/15).\nFAIL AC-4: summarizeIssues counts unique codes even with same paths:\nAssertionError: expected { invalid_type: 1 } to have property \"too_small\"\n    at /app/packages/zod/src/v4/classic/tests/summarize-issues.feature.test.ts:69:18\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:302:11\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:1903:26\n    at file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2326:20\n    at new Promise (<anonymous>)\n    at runWithCancel (file:///app/node_modules/.pnpm/@vitest+runner@4.1.5/node_modules/@vitest/runner/dist/chunk-artifact.js:2323:10)\n    a"
+        },
+        {
+          "round": "a0_r1",
+          "stage": "BUILD_OR_TYPECHECK_FAILED",
+          "error": "ERR_PNPM_RECURSIVE_RUN_FIRST_FAIL\u2009 zod@4.5.4 postbuild: `tsx ../../scripts/write-stub-package-jsons.ts && pnpm biome check --write .`\n./src/v4/classic/tests/summarize-issues.feature.test.ts:24:17 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n./src/v4/classic/tests/summarize-issues.feature.test.ts:25:17 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n./src/v4/classic/tests/summarize-issues.feature.test.ts:74:14 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n./src/v4/classic/tests/summarize-issues.feature.test.ts:100:24 lint/complexity/useLiteralKeys  FIXABLE  \u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\u2501\n\n> @ build /app\n> pnpm run -r --filter zod build\n\n\n> zod@4.5.4 build /app/packages/zod\n> zshy --project tsconfig.build.json\n\n   \u2554\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2557\n   \u2551 zshy \u00bb the bundler-free Ty"
+        },
+        {
+          "round": "a0_r2",
+          "stage": "BUILD_OR_TYPECHECK_FAILED",
+          "error": "packages/zod/src/v4/core/errors.ts:550:12 - error TS7051: Parameter has a name but no type. Did you mean 'arg0: $ZodIssueBase'?\n\n550   mapper: ($ZodIssueBase) => string\n               ~~~~~~~~~~~~~\n\n\nFound 1 error in packages/zod/src/v4/core/errors.ts:550"
+        }
+      ],
+      "sandbox": {
+        "f2p_pre_passed": false,
+        "f2p_post_passed": true,
+        "f2p_total_tests": 15,
+        "f2p_passed_tests": 15,
+        "p2p_passed": true,
+        "tsc_passed": true,
+        "build_passed": true,
+        "mutation_score": 1.0,
+        "mutants": [
+          {
+            "name": "invert_if_negation_1",
+            "description": "Remove boolean negation in conditional guard `if (!...)` on `if (!/^[a-zA-Z0-9]*$/.test(input)) {`",
+            "file_path": "packages/zod/src/v4/core/api.ts",
+            "killed": true,
+            "exit_code": 1
+          }
+        ]
+      },
+      "harbor": {
+        "task_folder": "task-01-add-alphanumeric-string-validation-check",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\ollama\\harbor_runs\\task-01-add-alphanumeric-string-validation-check\\nop\\2026-12-05__14-13-47\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\ollama\\harbor_runs\\task-01-add-alphanumeric-string-validation-check\\oracle\\2026-12-05__14-14-49\\result.json",
+          "error": ""
+        }
+      }
+    }
+  ],
+  "task_failures": [
+    {
+      "task_id": "TASK-2",
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM text call role=qa_author_TASK-2 timed out after 180s. Increase the limit with --llm-timeout-sec or ZOD_FACTORY_TIMEOUT_SEC."
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\ollama-4k\\task-01-add-summaryissuecount-helper-for-error-diagn"
+    },
+    "trial_name": "task-01-add-summaryissuecount-he__xJBkTZe",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\ollama-4k\\harbor_runs\\task-01-add-summaryissuecount-helper-for-error-diagn\\nop\\2026-12-05__13-28-08",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "1c1458e5-84cf-470b-bc55-207ec52d762d"
+}

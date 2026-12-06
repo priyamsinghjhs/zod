@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\task-01-group-issues-by-path"
+    },
+    "trial_name": "task-01-group-issues-by-path__Fgy3yXE",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\harbor_runs\\task-01-group-issues-by-path\\nop\\2026-12-05__07-35-12",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "16a45b97-2417-41ce-9f55-2ea093265ecd"
+}

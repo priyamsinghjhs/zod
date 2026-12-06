@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-05-validate-string-case-consistency"
+    },
+    "trial_name": "task-05-validate-string-case-con__2kheWq2",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-05-validate-string-case-consistency\\nop\\2026-12-06__12-44-35",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "43d60724-dc23-4a82-91a3-53b2ba2d04ea"
+}

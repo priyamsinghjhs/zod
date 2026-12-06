@@ -1,0 +1,30 @@
+diff --git a/packages/zod/src/v4/classic/parse.ts b/packages/zod/src/v4/classic/parse.ts
+index 601c39c1..e210f810 100644
+--- a/packages/zod/src/v4/classic/parse.ts
++++ b/packages/zod/src/v4/classic/parse.ts
+@@ -86,3 +86,25 @@ export const safeDecodeAsync: <T extends core.$ZodType>(
+   value: core.input<T>,
+   _ctx?: core.ParseContext<core.$ZodIssue>
+ ) => Promise<ZodSafeParseResult<core.output<T>>> = /* @__PURE__ */ core._safeDecodeAsync(ZodRealError) as any;
++
++/**
++ * Attempts to validate data against a primary schema. If it fails,
++ * it attempts to validate against a fallback schema.
++ *
++ * @param schema - The primary schema to validate against.
++ * @param fallbackSchema - The schema to use if the primary schema fails.
++ * @param value - The value to validate.
++ * @returns The result of the primary or fallback validation.
++ */
++export const fallbackParse = <T extends core.$ZodType, F extends core.$ZodType>(
++  schema: T,
++  fallbackSchema: F,
++  value: unknown,
++  _ctx?: core.ParseContext<core.$ZodIssue>
++): ZodSafeParseResult<core.output<T> | core.output<F>> => {
++  const result = safeParse(schema, value, _ctx);
++  if (result.success) {
++    return result;
++  }
++  return safeParse(fallbackSchema, value, _ctx);
++};

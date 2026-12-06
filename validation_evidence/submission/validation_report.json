@@ -1,0 +1,161 @@
+{
+  "generated_at": "2026-12-06T09:30:00Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "suite_summary": {
+    "tasks_requested": 5,
+    "tasks_generated": 5,
+    "sandbox_verified": 4,
+    "harbor_validated": 5,
+    "categories": [
+      "api_extension",
+      "behavior_change",
+      "feature",
+      "schema_rule"
+    ],
+    "difficulties": [
+      "easy",
+      "medium"
+    ]
+  },
+  "tasks": [
+    {
+      "task_id": "TASK-1",
+      "folder": "task-01-add-summarizeissues-for-error-reduction",
+      "title": "Add summarizeIssues for error reduction",
+      "category": "api_extension",
+      "difficulty": "easy",
+      "harbor": {
+        "task_folder": "task-01-add-summarizeissues-for-error-reduction",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-add-summarizeissues-for-error-reduction\\nop\\2026-12-06__12-35-20\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-add-summarizeissues-for-error-reduction\\oracle\\2026-12-06__12-36-14\\result.json",
+          "error": ""
+        }
+      }
+    },
+    {
+      "task_id": "TASK-2",
+      "folder": "task-02-add-alphanumeric-validation-for-strings",
+      "title": "Add alphanumeric validation for strings",
+      "category": "schema_rule",
+      "difficulty": "medium",
+      "harbor": {
+        "task_folder": "task-02-add-alphanumeric-validation-for-strings",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-02-add-alphanumeric-validation-for-strings\\nop\\2026-12-06__12-37-39\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-02-add-alphanumeric-validation-for-strings\\oracle\\2026-12-06__12-38-36\\result.json",
+          "error": ""
+        }
+      }
+    },
+    {
+      "task_id": "TASK-3",
+      "folder": "task-03-fallback-validation-strategy",
+      "title": "Fallback Validation Strategy",
+      "category": "behavior_change",
+      "difficulty": "medium",
+      "harbor": {
+        "task_folder": "task-03-fallback-validation-strategy",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-03-fallback-validation-strategy\\nop\\2026-12-06__12-40-03\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-03-fallback-validation-strategy\\oracle\\2026-12-06__12-40-59\\result.json",
+          "error": ""
+        }
+      }
+    },
+    {
+      "task_id": "TASK-4",
+      "folder": "task-04-json-schema-metadata-extraction",
+      "title": "JSON Schema Metadata Extraction",
+      "category": "feature",
+      "difficulty": "medium",
+      "harbor": {
+        "task_folder": "task-04-json-schema-metadata-extraction",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-04-json-schema-metadata-extraction\\nop\\2026-12-06__12-42-21\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-04-json-schema-metadata-extraction\\oracle\\2026-12-06__12-43-16\\result.json",
+          "error": ""
+        }
+      }
+    },
+    {
+      "task_id": "TASK-5",
+      "folder": "task-05-validate-string-case-consistency",
+      "title": "Validate String Case Consistency",
+      "category": "schema_rule",
+      "difficulty": "medium",
+      "harbor": {
+        "task_folder": "task-05-validate-string-case-consistency",
+        "harbor_passed": true,
+        "nop": {
+          "passed": true,
+          "reward": 0.0,
+          "expected": 0.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-05-validate-string-case-consistency\\nop\\2026-12-06__12-44-35\\result.json",
+          "error": ""
+        },
+        "oracle": {
+          "passed": true,
+          "reward": 1.0,
+          "expected": 1.0,
+          "exit_code": 0,
+          "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-05-validate-string-case-consistency\\oracle\\2026-12-06__12-45-30\\result.json",
+          "error": ""
+        }
+      }
+    }
+  ],
+  "task_failures": []
+}

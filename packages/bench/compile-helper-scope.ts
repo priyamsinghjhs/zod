@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
 import * as zcore from "zod/v4/core";
-import { isValidBase64URL, isValidJWT, parseURLObject, urlHostnameOk, urlProtocolOk } from "zod/v4/core";
+
 import { metabench } from "./metabench.js";
 
 const DATA = Array.from({ length: 1000 }, () => "SGVsbG8gV29ybGQ");
@@ -70,16 +70,7 @@ await metabench("compiled string-format helpers", {
   "jwt zod.safeParse"() {
     for (const d of JWT_DATA) jwt.safeParse(d);
   },
-  "url direct helper"() {
-    // the runtime's own sequence: trim, parse, then the hostname and protocol predicates
-    const def = url._zod.def;
-    for (const d of URL_DATA) {
-      const u = parseURLObject(d.trim(), def);
-      if (typeof u !== "object") continue;
-      if (def.hostname) urlHostnameOk(u, def.hostname);
-      if (def.protocol) urlProtocolOk(u, def.protocol);
-    }
-  },
+  main
   "url compileFn"() {
     for (const d of URL_DATA) fastUrl(d);
   },

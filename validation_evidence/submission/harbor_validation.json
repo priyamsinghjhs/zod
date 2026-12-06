@@ -1,0 +1,104 @@
+{
+  "results": [
+    {
+      "task_folder": "task-01-add-summarizeissues-for-error-reduction",
+      "harbor_passed": true,
+      "nop": {
+        "passed": true,
+        "reward": 0.0,
+        "expected": 0.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-add-summarizeissues-for-error-reduction\\nop\\2026-12-06__12-35-20\\result.json",
+        "error": ""
+      },
+      "oracle": {
+        "passed": true,
+        "reward": 1.0,
+        "expected": 1.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-add-summarizeissues-for-error-reduction\\oracle\\2026-12-06__12-36-14\\result.json",
+        "error": ""
+      }
+    },
+    {
+      "task_folder": "task-02-add-alphanumeric-validation-for-strings",
+      "harbor_passed": true,
+      "nop": {
+        "passed": true,
+        "reward": 0.0,
+        "expected": 0.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-02-add-alphanumeric-validation-for-strings\\nop\\2026-12-06__12-37-39\\result.json",
+        "error": ""
+      },
+      "oracle": {
+        "passed": true,
+        "reward": 1.0,
+        "expected": 1.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-02-add-alphanumeric-validation-for-strings\\oracle\\2026-12-06__12-38-36\\result.json",
+        "error": ""
+      }
+    },
+    {
+      "task_folder": "task-03-fallback-validation-strategy",
+      "harbor_passed": true,
+      "nop": {
+        "passed": true,
+        "reward": 0.0,
+        "expected": 0.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-03-fallback-validation-strategy\\nop\\2026-12-06__12-40-03\\result.json",
+        "error": ""
+      },
+      "oracle": {
+        "passed": true,
+        "reward": 1.0,
+        "expected": 1.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-03-fallback-validation-strategy\\oracle\\2026-12-06__12-40-59\\result.json",
+        "error": ""
+      }
+    },
+    {
+      "task_folder": "task-04-json-schema-metadata-extraction",
+      "harbor_passed": true,
+      "nop": {
+        "passed": true,
+        "reward": 0.0,
+        "expected": 0.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-04-json-schema-metadata-extraction\\nop\\2026-12-06__12-42-21\\result.json",
+        "error": ""
+      },
+      "oracle": {
+        "passed": true,
+        "reward": 1.0,
+        "expected": 1.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-04-json-schema-metadata-extraction\\oracle\\2026-12-06__12-43-16\\result.json",
+        "error": ""
+      }
+    },
+    {
+      "task_folder": "task-05-validate-string-case-consistency",
+      "harbor_passed": true,
+      "nop": {
+        "passed": true,
+        "reward": 0.0,
+        "expected": 0.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-05-validate-string-case-consistency\\nop\\2026-12-06__12-44-35\\result.json",
+        "error": ""
+      },
+      "oracle": {
+        "passed": true,
+        "reward": 1.0,
+        "expected": 1.0,
+        "exit_code": 0,
+        "result_json": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-05-validate-string-case-consistency\\oracle\\2026-12-06__12-45-30\\result.json",
+        "error": ""
+      }
+    }
+  ]
+}

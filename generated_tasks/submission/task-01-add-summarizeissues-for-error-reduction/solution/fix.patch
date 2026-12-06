@@ -1,0 +1,31 @@
+diff --git a/packages/zod/src/v4/classic/external.ts b/packages/zod/src/v4/classic/external.ts
+index 95ee454a..37b53de8 100644
+--- a/packages/zod/src/v4/classic/external.ts
++++ b/packages/zod/src/v4/classic/external.ts
+@@ -23,6 +23,7 @@ export {
+   prettifyError,
+   formatError,
+   flattenError,
++  summarizeIssues,
+   TimePrecision,
+   util,
+   NEVER,
+diff --git a/packages/zod/src/v4/core/errors.ts b/packages/zod/src/v4/core/errors.ts
+index 862d0e4d..d7da4657 100644
+--- a/packages/zod/src/v4/core/errors.ts
++++ b/packages/zod/src/v4/core/errors.ts
+@@ -544,3 +544,14 @@ export function prettifyError(error: StandardSchemaV1.FailureResult): string {
+   // Convert Map to formatted string
+   return lines.join("\n");
+ }
++
++export function summarizeIssues(issues: readonly $ZodIssueBase[]): Record<string, string> {
++  const summary: Record<string, string> = {};
++  for (const issue of issues) {
++    const path = toDotPath(issue.path ?? []);
++    if (!(path in summary)) {
++      summary[path] = issue.message;
++    }
++  }
++  return summary;
++}

@@ -1,0 +1,39 @@
+{
+    "id": "6d7432b7-d4d5-42db-9efc-4504c46904e3",
+    "started_at": "2026-12-06T12:37:39.731879",
+    "updated_at": "2026-12-06T12:38:25.658017",
+    "finished_at": "2026-12-06T12:38:25.658017",
+    "n_total_trials": 1,
+    "stats": {
+        "n_completed_trials": 1,
+        "n_errored_trials": 0,
+        "n_running_trials": 0,
+        "n_pending_trials": 0,
+        "n_cancelled_trials": 0,
+        "n_retries": 0,
+        "evals": {
+            "nop__adhoc": {
+                "n_trials": 1,
+                "n_errors": 0,
+                "metrics": [
+                    {
+                        "mean": 0.0
+                    }
+                ],
+                "pass_at_k": {},
+                "reward_stats": {
+                    "reward": {
+                        "0.0": [
+                            "task-02-add-alphanumeric-validat__4vMi9Ht"
+                        ]
+                    }
+                },
+                "exception_stats": {}
+            }
+        },
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-01-json-schema-metadata-extraction"
+    },
+    "trial_name": "task-01-json-schema-metadata-ext__roicbxP",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-json-schema-metadata-extraction\\oracle\\2026-12-06__10-34-32",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "ed81d9a4-35d1-4235-b505-8570c573aba8"
+}

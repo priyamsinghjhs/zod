@@ -1,0 +1,15 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-04-json-schema-metadata-extraction"
+    },
+    "trial_name": "task-04-json-schema-metadata-ext__2H5YtJ6",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-04-json-schema-metadata-extraction\\nop\\2026-12-06__12-42-21",
+    "agent": {
+        "name": "nop"
+    },
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "9a0152e8-cdd8-4842-819e-38976e84b0de"
+}

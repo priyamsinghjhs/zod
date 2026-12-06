@@ -1,0 +1,12 @@
+{
+    "jobs_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-group-issues-by-path\\oracle",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "tasks": [
+        {
+            "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-01-group-issues-by-path"
+        }
+    ]
+}

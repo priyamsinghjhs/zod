@@ -1,0 +1,120 @@
+{
+    "id": "f3a87351-94b6-4e98-a7d1-8cf836f73693",
+    "task_name": "zod-factory/task-01-add-alphanumeric-validation-for-strings",
+    "trial_name": "task-02-add-alphanumeric-validat__M8UBamE",
+    "trial_uri": "file:///C:/Users/91895/zod/validation_evidence/submission/harbor_runs/task-02-add-alphanumeric-validation-for-strings/oracle/2026-12-06__12-38-36/task-02-add-alphanumeric-validat__M8UBamE",
+    "task_id": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-02-add-alphanumeric-validation-for-strings"
+    },
+    "source": null,
+    "task_checksum": "ac95d5f45400c912aa070bc0f8f6da033011a188a1345bc19c8f6bfc48bdc94f",
+    "config": {
+        "task": {
+            "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-02-add-alphanumeric-validation-for-strings",
+            "git_url": null,
+            "git_commit_id": null,
+            "name": null,
+            "ref": null,
+            "overwrite": false,
+            "download_dir": null,
+            "source": null
+        },
+        "trial_name": "task-02-add-alphanumeric-validat__M8UBamE",
+        "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-02-add-alphanumeric-validation-for-strings\\oracle\\2026-12-06__12-38-36",
+        "install_only": false,
+        "timeout_multiplier": 1.0,
+        "agent_timeout_multiplier": null,
+        "verifier_timeout_multiplier": null,
+        "agent_setup_timeout_multiplier": null,
+        "environment_build_timeout_multiplier": null,
+        "agent": {
+            "name": "oracle",
+            "import_path": null,
+            "model_name": null,
+            "base_url": null,
+            "model_api_key_name": null,
+            "model_api_format": null,
+            "skip_model_parsing": false,
+            "n_concurrent": null,
+            "concurrency_group": null,
+            "skills": [],
+            "override_timeout_sec": null,
+            "override_setup_timeout_sec": null,
+            "max_timeout_sec": null,
+            "resume_trajectory": false,
+            "load_trajectory": null,
+            "extra_allowed_hosts": [],
+            "kwargs": {},
+            "mcp_servers": []
+        },
+        "user_agent": null,
+        "environment": {
+            "type": "docker",
+            "import_path": null,
+            "force_build": false,
+            "delete": false,
+            "stream": false,
+            "cpu_enforcement_policy": "auto",
+            "memory_enforcement_policy": "auto",
+            "override_cpus": null,
+            "override_memory_mb": null,
+            "override_storage_mb": null,
+            "override_gpus": null,
+            "override_tpu": null,
+            "mounts": null,
+            "extra_docker_compose": [],
+            "kwargs": {},
+            "extra_allowed_hosts": []
+        },
+        "verifier": {
+            "override_timeout_sec": null,
+            "max_timeout_sec": null,
+            "disable": false
+        },
+        "artifacts": [],
+        "extra_instruction_paths": [],
+        "extra_instructions": [],
+        "job_id": "e027afac-4e53-412c-aaf2-89e404de2806",
+        "source_trial": null
+    },
+    "agent_info": {
+        "name": "oracle",
+        "version": "1.0.0",
+        "model_info": null
+    },
+    "agent_result": {
+        "n_input_tokens": null,
+        "n_cache_tokens": null,
+        "n_output_tokens": null,
+        "cost_usd": null,
+        "model_usage": null,
+        "rollout_details": null,
+        "metadata": null
+    },
+    "verifier_result": {
+        "rewards": {
+            "reward": 1.0
+        }
+    },
+    "verifier_environment_mode": "shared",
+    "exception_info": null,
+    "started_at": "2026-12-06T07:08:37.288753Z",
+    "finished_at": "2026-12-06T07:09:52.040329Z",
+    "environment_setup": {
+        "started_at": "2026-12-06T07:08:37.441837Z",
+        "finished_at": "2026-12-06T07:08:44.514842Z"
+    },
+    "agent_setup": {
+        "started_at": "2026-12-06T07:08:44.514905Z",
+        "finished_at": "2026-12-06T07:08:44.514981Z"
+    },
+    "agent_execution": {
+        "started_at": "2026-12-06T07:08:44.515073Z",
+        "finished_at": "2026-12-06T07:09:05.927994Z"
+    },
+    "verifier": {
+        "started_at": "2026-12-06T07:09:07.166224Z",
+        "finished_at": "2026-12-06T07:09:48.044994Z"
+    },
+    "step_results": null
+}

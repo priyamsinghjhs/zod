@@ -1,0 +1,12 @@
+{
+    "task": {
+        "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-01-add-summarizeissues-for-error-reduction"
+    },
+    "trial_name": "task-01-add-summarizeissues-for__5yPgbh5",
+    "trials_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-01-add-summarizeissues-for-error-reduction\\oracle\\2026-12-06__12-36-14",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "job_id": "d4423466-8f4e-4688-9229-46dc9d5903c7"
+}

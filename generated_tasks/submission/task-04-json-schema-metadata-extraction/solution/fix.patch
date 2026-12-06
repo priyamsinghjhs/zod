@@ -1,0 +1,80 @@
+diff --git a/packages/zod/src/v4/classic/external.ts b/packages/zod/src/v4/classic/external.ts
+index 95ee454a..2f35cc19 100644
+--- a/packages/zod/src/v4/classic/external.ts
++++ b/packages/zod/src/v4/classic/external.ts
+@@ -53,3 +53,5 @@ export type {
+   ZodCoercedDate,
+ } from "./coerce.js";
+ export * as coerce from "./coerce.js";
++
++export { extractMetadata } from "../core/json-schema-processors.js";
+diff --git a/packages/zod/src/v4/core/json-schema-processors.ts b/packages/zod/src/v4/core/json-schema-processors.ts
+index e69f9073..95005f83 100644
+--- a/packages/zod/src/v4/core/json-schema-processors.ts
++++ b/packages/zod/src/v4/core/json-schema-processors.ts
+@@ -828,3 +828,65 @@ export function toJSONSchema(
+   extractDefs(ctx as any, input);
+   return finalize(ctx as any, input);
+ }
++
++/**
++ * Standard JSON Schema properties that should be ignored when extracting metadata.
++ */
++const STANDARD_JSON_SCHEMA_PROPERTIES = new Set([
++  "type",
++  "properties",
++  "required",
++  "description",
++  "title",
++  "default",
++  "minimum",
++  "maximum",
++  "minLength",
++  "maxLength",
++  "pattern",
++  "format",
++  "enum",
++  "items",
++  "additionalProperties",
++  "allOf",
++  "anyOf",
++  "oneOf",
++  "not",
++  "dependencies",
++  "definitions",
++  "const",
++  "multipleOf",
++  "exclusiveMinimum",
++  "exclusiveMaximum",
++  "contentEncoding",
++  "nullable",
++  "minItems",
++  "maxItems",
++  "uniqueItems",
++]);
++
++/**
++ * Extracts non-standard metadata from a Zod schema.
++ *
++ * @param schema - The Zod schema to extract metadata from.
++ * @param keys - An optional list of keys to extract.
++ * @returns A plain object containing the requested keys that are not standard JSON Schema properties.
++ */
++export function extractMetadata(
++  schema: schemas.$ZodType,
++  keys: string[] = [],
++): Record<string, unknown> {
++  const metadata: Record<string, unknown> = {};
++
++  for (const key of keys) {
++    if (
++      !STANDARD_JSON_SCHEMA_PROPERTIES.has(key) &&
++      key in schema &&
++      (schema as any)[key] !== undefined
++    ) {
++      metadata[key] = (schema as any)[key];
++    }
++  }
++
++  return metadata;
++}

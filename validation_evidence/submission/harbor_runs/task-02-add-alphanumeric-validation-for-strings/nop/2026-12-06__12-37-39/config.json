@@ -1,0 +1,17 @@
+{
+    "jobs_dir": "C:\\Users\\91895\\zod\\validation_evidence\\submission\\harbor_runs\\task-02-add-alphanumeric-validation-for-strings\\nop",
+    "environment": {
+        "type": "docker",
+        "delete": false
+    },
+    "agents": [
+        {
+            "name": "nop"
+        }
+    ],
+    "tasks": [
+        {
+            "path": "C:\\Users\\91895\\zod\\generated_tasks\\submission\\task-02-add-alphanumeric-validation-for-strings"
+        }
+    ]
+}

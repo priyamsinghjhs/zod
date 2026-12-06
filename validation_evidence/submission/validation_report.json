@@ -1,0 +1,38 @@
+{
+  "generated_at": "2026-12-05T18:18:16Z",
+  "repository": "https://github.com/colinhacks/zod",
+  "base_ref": "v4.5.4",
+  "base_commit": "e8e206fa33ac5fe7ce20a2beb12d57b1cb3df653",
+  "harbor_version": "0.25.x",
+  "elapsed_sec": 2450.89,
+  "llm_telemetry": {
+    "total_calls": 10,
+    "successful_calls": 9,
+    "failed_calls": 1,
+    "total_latency_ms": 2139113,
+    "total_prompt_tokens": 17155,
+    "total_completion_tokens": 4458,
+    "models_used": [
+      "ollama:gemma4:12b"
+    ]
+  },
+  "suite_summary": {
+    "tasks_requested": 5,
+    "tasks_generated": 0,
+    "tasks_failed": 1,
+    "sandbox_verified": 0,
+    "harbor_validated": 0,
+    "total_mutants": 0,
+    "killed_mutants": 0,
+    "categories": [],
+    "difficulties": []
+  },
+  "tasks": [],
+  "task_failures": [
+    {
+      "task_id": "TASK-1",
+      "stage": "LLM_REQUEST_FAILED",
+      "error": "LLM role=ref_swe_TASK-1 failed: Ollama HTTP 400: the prompt is longer than the context length currently available to the model; shorten the prompt, adjust the context length in settings, or use a model with a longer context length"
+    }
+  ]
+}

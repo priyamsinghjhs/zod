@@ -70,7 +70,6 @@ await metabench("compiled string-format helpers", {
   "jwt zod.safeParse"() {
     for (const d of JWT_DATA) jwt.safeParse(d);
   },
-  main
   "url compileFn"() {
     for (const d of URL_DATA) fastUrl(d);
   },

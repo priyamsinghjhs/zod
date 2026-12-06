@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, validateCaseConsistency } from "zod/v4";
+import { validateCaseConsistency, z } from "zod/v4";
 
 test("AC-1: lowercase check", () => {
   const res = z.string().check(validateCaseConsistency("lowercase")).safeParse("hello");

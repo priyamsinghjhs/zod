@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, summaryIssueCount } from "zod/v4";
+import { summaryIssueCount, z } from "zod/v4";
 
 test("AC-1: summaryIssueCount with ZodError containing multiple issues", () => {
   const schema = z.object({

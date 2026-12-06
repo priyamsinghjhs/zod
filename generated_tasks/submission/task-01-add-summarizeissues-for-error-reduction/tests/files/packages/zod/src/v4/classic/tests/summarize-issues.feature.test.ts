@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, summarizeIssues } from "zod/v4";
+import { summarizeIssues, z } from "zod/v4";
 
 test("AC-1: summarizeIssues preserves the first message for duplicate paths", () => {
   const schema = z.object({

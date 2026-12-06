@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, summarizeIssues } from "zod/v4";
+import { summarizeIssues, z } from "zod/v4";
 
 test("AC-1: summarizeIssues groups issues at different paths correctly", () => {
   const res = z

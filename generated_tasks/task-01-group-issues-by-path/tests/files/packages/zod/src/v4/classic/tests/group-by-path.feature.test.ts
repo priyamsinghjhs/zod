@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, groupByPath } from "zod/v4";
+import { groupByPath, z } from "zod/v4";
 
 // Test case 1: Single issue with a simple path
 test("Single issue with a simple path", () => {

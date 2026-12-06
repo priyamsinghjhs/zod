@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, alphanumeric } from "zod/v4";
+import { alphanumeric, z } from "zod/v4";
 
 test("AC-1: Validating alphanumeric strings returns success", () => {
   const schema = z.string().check(alphanumeric());

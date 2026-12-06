@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, fallbackParse } from "zod/v4";
+import { fallbackParse, z } from "zod/v4";
 
 test("AC-1: Primary schema success returns primary result", () => {
   const primary = z.object({ id: z.number() });

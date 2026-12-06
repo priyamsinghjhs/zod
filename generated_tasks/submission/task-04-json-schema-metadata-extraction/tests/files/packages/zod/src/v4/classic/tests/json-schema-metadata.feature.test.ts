@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { z, extractMetadata } from "zod/v4";
+import { extractMetadata, z } from "zod/v4";
 
 test("AC-1: description is a standard property and should be ignored", () => {
   const schema = z.string().describe("test");
